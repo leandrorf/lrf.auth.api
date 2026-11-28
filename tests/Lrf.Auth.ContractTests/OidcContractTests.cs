@@ -116,6 +116,25 @@ public sealed class OidcContractTests
         Assert.Equal(HttpStatusCode.BadRequest, (await Refresh(second)).StatusCode);
     }
 
+    [ContractFact]
+    public async Task ReusingAnOldRefreshToken_RevokesTheWholeChain()
+    {
+        using var app = new ContractClient();
+        var tokens = await app.CodeFlowAsync(Smoke.Spa, Smoke.SpaRedirect, "openid offline_access smoke.read");
+        var first = tokens.GetProperty("refresh_token").GetString()!;
+
+        Task<HttpResponseMessage> Refresh(string token) => app.TokenAsync(new()
+        {
+            ["grant_type"] = "refresh_token", ["refresh_token"] = token, ["client_id"] = Smoke.Spa,
+        });
+
+        var second = (await (await Refresh(first)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refresh_token").GetString()!;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Refresh(first)).StatusCode);
+
+        // O token novo tambem caiu: reuso de um refresh token antigo e tratado como roubo.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Refresh(second)).StatusCode);
+    }
+
     // ---- Client credentials ----
 
     [ContractFact]
