@@ -58,6 +58,13 @@ services:
       Bootstrap__Clients__smoke-admin__GrantTypes__0: client_credentials
       Bootstrap__Clients__smoke-admin__Scopes__0: auth.admin
       Bootstrap__Clients__smoke-admin__Secret: smoke-admin-secret-with-32-chars!!!!
+      # IDP-10: um segundo app com a sua API, para provar que um nunca recebe a audiencia do outro.
+      Bootstrap__Resources__other-api__Scopes__0: other.read
+      Bootstrap__Clients__other-spa__Type: Public
+      Bootstrap__Clients__other-spa__RedirectUris__0: http://localhost:5199/other-callback
+      Bootstrap__Clients__other-spa__GrantTypes__0: authorization_code
+      Bootstrap__Clients__other-spa__Scopes__0: openid
+      Bootstrap__Clients__other-spa__Scopes__1: other.read
       Bootstrap__Users__demo__Email: demo@smoke.test
       Bootstrap__Users__demo__Password: Smoke-password-1
     ports:
