@@ -1,0 +1,37 @@
+# Atualizacoes semanais de pacotes NuGet, actions e imagens base do Dockerfile.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    # Versao major dos pacotes Microsoft acompanha o .NET (10 -> 11) e o provider MySQL da Oracle:
+    # vira historia propria, nao PR automatico.
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # EF Core, ASP.NET Core e Microsoft.Extensions sobem juntos (mesma versao de patch).
+      microsoft:
+        patterns:
+          - "Microsoft.*"
+      opentelemetry:
+        patterns:
+          - "OpenTelemetry*"
+      openiddict:
+        patterns:
+          - "OpenIddict*"
+      tests:
+        patterns:
+          - "xunit*"
+          - "coverlet*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

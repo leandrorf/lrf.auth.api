@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lrf.Auth.Api/Lrf.Auth.Api.csproj" />
+    <Project Path="src/Lrf.Auth.Application/Lrf.Auth.Application.csproj" />
+    <Project Path="src/Lrf.Auth.Domain/Lrf.Auth.Domain.csproj" />
+    <Project Path="src/Lrf.Auth.Infrastructure/Lrf.Auth.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lrf.Auth.IntegrationTests/Lrf.Auth.IntegrationTests.csproj" />
+    <Project Path="tests/Lrf.Auth.UnitTests/Lrf.Auth.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Nucleo do hexagono: entidades, value objects e regras. Sem dependencias externas.
+       Usuarios (IDP-3), recursos (IDP-4) e clientes (IDP-5) entram aqui. -->
+
+</Project>
