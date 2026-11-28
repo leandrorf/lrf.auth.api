@@ -79,6 +79,20 @@ public sealed partial class Client
         new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, IsActive)
         {
             Branding = branding,
+            IsThirdParty = IsThirdParty,
+        };
+
+    /// <summary>
+    /// App de terceiros (IDP-15): na primeira vez que pede escopos, a pessoa ve e aprova o que ele vai acessar, e a
+    /// aprovacao fica guardada. Apps do proprio dono (padrao) entram sem essa tela.
+    /// </summary>
+    public bool IsThirdParty { get; private init; }
+
+    public Client WithThirdParty(bool isThirdParty) =>
+        new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, IsActive)
+        {
+            Branding = Branding,
+            IsThirdParty = isThirdParty,
         };
 
     /// <summary>
@@ -188,7 +202,7 @@ public sealed partial class Client
     {
         var updated = Create(ClientId, Type, displayName, redirectUris, postLogoutRedirectUris, grantTypes, allowedScopes,
             newSecret, secretAlreadyStored: Type == ClientType.Confidential);
-        return updated.IsSuccess ? updated.Value.WithActive(IsActive).WithBranding(Branding) : updated;
+        return updated.IsSuccess ? updated.Value.WithActive(IsActive).WithBranding(Branding).WithThirdParty(IsThirdParty) : updated;
     }
 
     /// <summary>Ativa ou desativa (IDP-8). Desativado, o app nao recebe codigo nem token, e sai do CORS.</summary>
@@ -196,6 +210,7 @@ public sealed partial class Client
         new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, isActive)
         {
             Branding = Branding,
+            IsThirdParty = IsThirdParty,
         };
 
     /// <summary>Reconstrucao a partir do que ja foi validado e gravado (adaptador de persistencia).</summary>

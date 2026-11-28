@@ -1,9 +1,11 @@
+using System.Collections.Immutable;
 using System.Security.Claims;
 using Lrf.Auth.Api.Setup;
 using Lrf.Auth.Application.Abstractions;
 using Lrf.Auth.Application.Clients;
 using Lrf.Auth.Application.Resources;
 using Microsoft.AspNetCore; // GetOpenIddictServerRequest
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
@@ -48,6 +50,10 @@ public static class OAuthEndpoints
         IUserRepository users,
         IClientRegistry clients,
         ScopeResolver scopeResolver,
+        IOpenIddictApplicationManager applications,
+        IOpenIddictAuthorizationManager authorizations,
+        IResourceRepository resources,
+        IAntiforgery antiforgery,
         CancellationToken cancellationToken)
     {
         var request = http.GetOpenIddictServerRequest()
@@ -84,6 +90,48 @@ public static class OAuthEndpoints
             return Forbid(Errors.InvalidScope, grant.Error.Description);
         }
 
+        // IDP-15: app de terceiros so recebe o codigo com o consentimento da pessoa, pedido uma vez e guardado como
+        // autorizacao permanente do OpenIddict (que tambem prende os refresh tokens a ela).
+        string? applicationId = null;
+        string? authorizationId = null;
+        var scopes = grant.Value.Scopes.ToImmutableArray();
+        if (client.IsThirdParty)
+        {
+            var application = await applications.FindByClientIdAsync(client.ClientId, cancellationToken);
+            applicationId = await applications.GetIdAsync(application!, cancellationToken);
+            authorizationId = request.HasPromptValue(PromptValues.Consent)
+                ? null
+                : await FindConsentAsync(authorizations, user.Id.ToString(), applicationId!, scopes, cancellationToken);
+
+            if (authorizationId is null)
+            {
+                var decision = await ReadConsentDecisionAsync(http, antiforgery);
+                if (decision == ConsentDecision.Deny)
+                {
+                    return Forbid(Errors.AccessDenied, "A pessoa nao autorizou o acesso.");
+                }
+
+                if (decision != ConsentDecision.Accept)
+                {
+                    if (request.HasPromptValue(PromptValues.None))
+                    {
+                        return Forbid(Errors.ConsentRequired, "O app precisa do consentimento da pessoa.");
+                    }
+
+                    var tokens = antiforgery.GetAndStoreTokens(http);
+                    var items = await ConsentItemsAsync(grant.Value.Scopes, resources, cancellationToken);
+                    var fields = request.GetParameters()
+                        .Where(p => p.Key is not (ConsentField or "__RequestVerificationToken") && p.Key != Parameters.Prompt)
+                        .Select(p => KeyValuePair.Create(p.Key, p.Value.ToString() ?? string.Empty));
+                    return Results.Content(
+                        AccountPages.Consent(
+                            new AppBranding(client.DisplayName, client.Branding.LogoUri, client.Branding.Color),
+                            user.DisplayName, items, fields, tokens.FormFieldName, tokens.RequestToken!),
+                        AccountPages.ContentType);
+                }
+            }
+        }
+
         var identity = NewIdentity();
         identity.SetClaim(Claims.Subject, user.Id.ToString())
             .SetClaim(Claims.Name, user.DisplayName)
@@ -93,7 +141,78 @@ public static class OAuthEndpoints
         identity.SetResources(grant.Value.Audiences);
         identity.SetDestinations(Destinations);
 
+        if (client.IsThirdParty)
+        {
+            if (authorizationId is null)
+            {
+                var authorization = await authorizations.CreateAsync(
+                    new ClaimsPrincipal(identity), user.Id.ToString(), applicationId!, AuthorizationTypes.Permanent, scopes, cancellationToken);
+                authorizationId = await authorizations.GetIdAsync(authorization, cancellationToken);
+            }
+
+            identity.SetAuthorizationId(authorizationId);
+        }
+
         return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: OpenIddictScheme);
+    }
+
+    private const string ConsentField = "consent";
+
+    private enum ConsentDecision
+    {
+        None,
+        Accept,
+        Deny,
+    }
+
+    /// <summary>A resposta da tela de consentimento: so vale num POST com o antiforgery da propria tela.</summary>
+    private static async Task<ConsentDecision> ReadConsentDecisionAsync(HttpContext http, IAntiforgery antiforgery)
+    {
+        if (!HttpMethods.IsPost(http.Request.Method) || !http.Request.HasFormContentType)
+        {
+            return ConsentDecision.None;
+        }
+
+        var form = await http.Request.ReadFormAsync();
+        if (!form.ContainsKey(ConsentField) || !await antiforgery.IsRequestValidAsync(http))
+        {
+            return ConsentDecision.None;
+        }
+
+        return form[ConsentField] == "accept" ? ConsentDecision.Accept : ConsentDecision.Deny;
+    }
+
+    /// <summary>Consentimento ja dado a este app que cobre todos os escopos pedidos.</summary>
+    private static async Task<string?> FindConsentAsync(
+        IOpenIddictAuthorizationManager authorizations, string subject, string applicationId,
+        System.Collections.Immutable.ImmutableArray<string> scopes, CancellationToken cancellationToken)
+    {
+        await foreach (var authorization in authorizations.FindAsync(
+                           subject, applicationId, Statuses.Valid, AuthorizationTypes.Permanent, scopes, cancellationToken))
+        {
+            return await authorizations.GetIdAsync(authorization, cancellationToken);
+        }
+
+        return null;
+    }
+
+    /// <summary>O que cada escopo significa para a pessoa: identidade em texto fixo; os das APIs pelo cadastro do recurso.</summary>
+    private static async Task<IReadOnlyList<(string Title, string? Detail)>> ConsentItemsAsync(
+        IReadOnlyList<string> scopes, IResourceRepository resources, CancellationToken cancellationToken)
+    {
+        var owners = await resources.FindByScopeNamesAsync(scopes, cancellationToken);
+        var described = owners
+            .SelectMany(r => r.Scopes.Select(s => (s.Name, Title: $"{r.DisplayName}: {s.DisplayName}", s.Description)))
+            .ToDictionary(x => x.Name, x => (x.Title, x.Description), StringComparer.Ordinal);
+
+        return scopes.Select(scope => scope switch
+        {
+            Scopes.OpenId => ("Saber quem é você", (string?)"O app recebe um identificador da sua conta."),
+            Scopes.Profile => ("Ver seu nome", null),
+            Scopes.Email => ("Ver seu e-mail", null),
+            Scopes.OfflineAccess => ("Continuar com acesso quando você não estiver usando o app", null),
+            _ => described.TryGetValue(scope, out var item) ? (item.Title, item.Description) : (scope, null),
+        }).ToList();
     }
 
     private static async Task<IResult> TokenAsync(

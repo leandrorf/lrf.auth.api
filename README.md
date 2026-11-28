@@ -118,6 +118,13 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
   pedido com escopo fora da lista do cliente é recusado.
 - **CORS do `/oauth/token`:** aceita só as origens dos redirects dos clientes ativos, lidas do cadastro a
   cada requisição. Um app novo vale na hora.
+- **Apps de terceiros (`ThirdParty: true`):** na primeira vez que o app pede escopos, a pessoa vê o que ele
+  vai acessar e decide.
+  - Ao permitir, a aprovação fica guardada como autorização permanente. Os próximos pedidos com os mesmos
+    escopos vão direto, e um escopo novo pede de novo.
+  - Ao recusar, o app recebe `access_denied`.
+  - `prompt=consent` pede de novo, e `prompt=none` sem consentimento dá `consent_required`.
+  - Apps do próprio dono (padrão) não têm essa tela.
 - **Marca:** quando um app manda a pessoa ao provedor, as telas de login e de cadastro mostram o nome dele.
   Os textos ficam "Entrar em" e "Criar conta em" seguidos do nome do app.
   - A logo e a cor são opcionais.
@@ -234,6 +241,7 @@ environment:
   Bootstrap__Clients__minha-spa__DisplayName: Meu App
   Bootstrap__Clients__minha-spa__LogoUri: https://app.exemplo.com/logo.png   # opcional
   Bootstrap__Clients__minha-spa__Color: "#10b981"                            # opcional
+  Bootstrap__Clients__minha-spa__ThirdParty: "false"                         # true: pede consentimento
   Bootstrap__Clients__minha-spa__RedirectUris__0: https://app.exemplo.com/callback
   Bootstrap__Clients__minha-spa__PostLogoutRedirectUris__0: https://app.exemplo.com/
   Bootstrap__Clients__minha-spa__GrantTypes__0: authorization_code

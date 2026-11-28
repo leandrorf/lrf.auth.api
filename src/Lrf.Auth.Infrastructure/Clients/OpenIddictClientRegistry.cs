@@ -91,7 +91,7 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
         descriptor.ClientType = client.Type == ClientType.Confidential ? ClientTypes.Confidential : ClientTypes.Public;
         descriptor.ApplicationType = ApplicationTypes.Web;
         // Apps do proprio dono: sem tela de consentimento. Apps de terceiros pedem consentimento (IDP-15).
-        descriptor.ConsentType = ConsentTypes.Implicit;
+        descriptor.ConsentType = client.IsThirdParty ? ConsentTypes.Explicit : ConsentTypes.Implicit;
         descriptor.DisplayName = client.DisplayName;
 
         descriptor.RedirectUris.Clear();
@@ -202,7 +202,8 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
             IsActive(properties))
             .WithBranding(new ClientBranding(
                 GetString(properties, LogoProperty) is { } logo ? new Uri(logo, UriKind.Absolute) : null,
-                GetString(properties, ColorProperty)));
+                GetString(properties, ColorProperty)))
+            .WithThirdParty(await applications.GetConsentTypeAsync(application, cancellationToken) == ConsentTypes.Explicit);
     }
 
     private static List<Uri> ToUris(ImmutableArray<string> values) =>

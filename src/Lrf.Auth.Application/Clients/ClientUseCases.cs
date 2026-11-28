@@ -30,7 +30,8 @@ public sealed record RegisterClientCommand(
     IReadOnlyList<string> AllowedScopes,
     string? Secret,
     string? LogoUri = null,
-    string? Color = null);
+    string? Color = null,
+    bool IsThirdParty = false);
 
 public sealed record ClientSummary(
     string ClientId,
@@ -42,7 +43,8 @@ public sealed record ClientSummary(
     IReadOnlyList<string> AllowedScopes,
     bool IsActive,
     string? LogoUri,
-    string? Color)
+    string? Color,
+    bool IsThirdParty)
 {
     public static ClientSummary From(Client client) => new(
         client.ClientId,
@@ -54,7 +56,8 @@ public sealed record ClientSummary(
         client.AllowedScopes.Order(StringComparer.Ordinal).ToList(),
         client.IsActive,
         client.Branding.LogoUri?.OriginalString,
-        client.Branding.Color);
+        client.Branding.Color,
+        client.IsThirdParty);
 }
 
 /// <summary>Cadastra um app (IDP-5). Os escopos permitidos precisam existir: de identidade ou de algum recurso.</summary>
@@ -82,7 +85,7 @@ public sealed class RegisterClientHandler(IClientRegistry clients, ScopeResolver
             return Result.Failure<ClientSummary>(branding.Error);
         }
 
-        var client = created.Value.WithBranding(branding.Value);
+        var client = created.Value.WithBranding(branding.Value).WithThirdParty(command.IsThirdParty);
         var scopeError = await ClientScopes.ValidateAsync(scopeResolver, client, cancellationToken);
         if (scopeError is not null)
         {
@@ -109,7 +112,8 @@ public sealed record UpdateClientCommand(
     IReadOnlyList<string> AllowedScopes,
     string? NewSecret,
     string? LogoUri = null,
-    string? Color = null);
+    string? Color = null,
+    bool IsThirdParty = false);
 
 /// <summary>Altera um app (IDP-8). Vale na proxima autorizacao, sem reiniciar o provedor.</summary>
 public sealed class UpdateClientHandler(IClientRegistry clients, ScopeResolver scopeResolver)
@@ -137,7 +141,7 @@ public sealed class UpdateClientHandler(IClientRegistry clients, ScopeResolver s
             return Result.Failure<ClientSummary>(branding.Error);
         }
 
-        var client = updated.Value.WithBranding(branding.Value);
+        var client = updated.Value.WithBranding(branding.Value).WithThirdParty(command.IsThirdParty);
         var scopeError = await ClientScopes.ValidateAsync(scopeResolver, client, cancellationToken);
         if (scopeError is not null)
         {
