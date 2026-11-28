@@ -21,6 +21,8 @@ namespace Lrf.Auth.Infrastructure.Clients;
 internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager applications) : IClientRegistry
 {
     internal const string ActiveProperty = "lrf_active";
+    internal const string LogoProperty = "lrf_logo_uri";
+    internal const string ColorProperty = "lrf_color";
 
     public async Task<bool> ExistsAsync(string clientId, CancellationToken cancellationToken) =>
         await applications.FindByClientIdAsync(clientId, cancellationToken) is not null;
@@ -140,7 +142,26 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
         }
 
         descriptor.Properties[ActiveProperty] = JsonSerializer.SerializeToElement(client.IsActive);
+
+        // IDP-9: a marca fica nas propriedades da aplicacao, junto do resto do cadastro.
+        SetOrRemove(descriptor, LogoProperty, client.Branding.LogoUri?.OriginalString);
+        SetOrRemove(descriptor, ColorProperty, client.Branding.Color);
     }
+
+    private static void SetOrRemove(OpenIddictApplicationDescriptor descriptor, string key, string? value)
+    {
+        if (value is null)
+        {
+            descriptor.Properties.Remove(key);
+        }
+        else
+        {
+            descriptor.Properties[key] = JsonSerializer.SerializeToElement(value);
+        }
+    }
+
+    private static string? GetString(ImmutableDictionary<string, JsonElement> properties, string key) =>
+        properties.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private async Task<Client> ToClientAsync(object application, CancellationToken cancellationToken)
     {
@@ -178,7 +199,10 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
             ToUris(await applications.GetPostLogoutRedirectUrisAsync(application, cancellationToken)),
             grants,
             scopes,
-            IsActive(properties));
+            IsActive(properties))
+            .WithBranding(new ClientBranding(
+                GetString(properties, LogoProperty) is { } logo ? new Uri(logo, UriKind.Absolute) : null,
+                GetString(properties, ColorProperty)));
     }
 
     private static List<Uri> ToUris(ImmutableArray<string> values) =>

@@ -57,6 +57,10 @@ public sealed class ClientDeclaration
     public string? Secret { get; set; }
 
     public bool Active { get; set; } = true;
+
+    public string? LogoUri { get; set; }
+
+    public string? Color { get; set; }
 }
 
 public sealed class UserDeclaration
@@ -162,7 +166,7 @@ public sealed class ReconcileBootstrapHandler(
             {
                 var result = await registerClient.HandleAsync(new RegisterClientCommand(
                     clientId, client.Type, client.DisplayName, client.RedirectUris, client.PostLogoutRedirectUris,
-                    client.GrantTypes, client.Scopes, secret), cancellationToken);
+                    client.GrantTypes, client.Scopes, secret, client.LogoUri, client.Color), cancellationToken);
                 Collect(result.IsSuccess, ref created, errors, $"cliente '{clientId}'", result.IsFailure ? result.Error.Description : null);
                 if (result.IsSuccess && !client.Active)
                 {
@@ -180,7 +184,7 @@ public sealed class ReconcileBootstrapHandler(
 
             var change = await updateClient.HandleAsync(new UpdateClientCommand(
                 clientId, client.DisplayName, client.RedirectUris, client.PostLogoutRedirectUris,
-                client.GrantTypes, client.Scopes, secret), cancellationToken);
+                client.GrantTypes, client.Scopes, secret, client.LogoUri, client.Color), cancellationToken);
             Collect(change.IsSuccess, ref updated, errors, $"cliente '{clientId}'", change.IsFailure ? change.Error.Description : null);
             if (change.IsSuccess && change.Value.IsActive != client.Active)
             {

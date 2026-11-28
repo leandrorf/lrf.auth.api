@@ -72,6 +72,15 @@ public sealed partial class Client
 
     public bool IsActive { get; }
 
+    /// <summary>Logo e cor na tela de login (IDP-9).</summary>
+    public ClientBranding Branding { get; private init; } = ClientBranding.None;
+
+    public Client WithBranding(ClientBranding branding) =>
+        new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, IsActive)
+        {
+            Branding = branding,
+        };
+
     /// <summary>
     /// Origens (esquema + host + porta) dos redirects, que o CORS do <c>/oauth/token</c> aceita para clientes
     /// que trocam o codigo pelo navegador (IDP-5).
@@ -179,12 +188,15 @@ public sealed partial class Client
     {
         var updated = Create(ClientId, Type, displayName, redirectUris, postLogoutRedirectUris, grantTypes, allowedScopes,
             newSecret, secretAlreadyStored: Type == ClientType.Confidential);
-        return updated.IsSuccess ? updated.Value.WithActive(IsActive) : updated;
+        return updated.IsSuccess ? updated.Value.WithActive(IsActive).WithBranding(Branding) : updated;
     }
 
     /// <summary>Ativa ou desativa (IDP-8). Desativado, o app nao recebe codigo nem token, e sai do CORS.</summary>
     public Client WithActive(bool isActive) =>
-        new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, isActive);
+        new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, isActive)
+        {
+            Branding = Branding,
+        };
 
     /// <summary>Reconstrucao a partir do que ja foi validado e gravado (adaptador de persistencia).</summary>
     public static Client FromTrusted(
