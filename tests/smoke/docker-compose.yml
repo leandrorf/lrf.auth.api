@@ -1,0 +1,39 @@
+# Provedor real (imagem deste repositorio) + MySQL, em modo Production: prova que as migrations rodam no
+# MySQL pelo provider da Oracle e que o container sobe com as chaves configuradas. Usado pelo job
+# "container smoke" do CI; localmente (Git Bash):
+#
+#   export LRF_AUTH_SIGNING_KEY_PEM="$(openssl genrsa 2048 2>/dev/null)"
+#   export LRF_AUTH_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+#   docker compose -f tests/smoke/docker-compose.yml up -d --build
+#   curl http://localhost:5081/health/ready
+#   curl http://localhost:5081/.well-known/openid-configuration
+#   docker compose -f tests/smoke/docker-compose.yml down -v
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: smoke
+      MYSQL_DATABASE: lrf_auth
+      MYSQL_USER: smoke
+      MYSQL_PASSWORD: smoke
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-usmoke", "-psmoke"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  auth:
+    build:
+      context: ../..
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__AuthDb: "server=db;port=3306;database=lrf_auth;user=smoke;password=smoke;"
+      Server__Issuer: http://localhost:5081
+      Server__RequireHttps: "false"
+      Keys__SigningKeyPem: ${LRF_AUTH_SIGNING_KEY_PEM:?gere com openssl genrsa 2048}
+      Keys__EncryptionKey: ${LRF_AUTH_ENCRYPTION_KEY:?gere com openssl rand -base64 32}
+    ports:
+      - "5081:8080"

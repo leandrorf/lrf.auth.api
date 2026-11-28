@@ -1,0 +1,67 @@
+using Lrf.Auth.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Lrf.Auth.IntegrationTests;
+
+/// <summary>
+/// Sobe a API em memoria, trocando o MySQL por EF InMemory. Por padrao roda em Development (chaves
+/// efemeras); <see cref="Settings"/> e <see cref="Environment"/> permitem simular a producao.
+/// </summary>
+public sealed class AuthApiFactory : WebApplicationFactory<Program>
+{
+    public const string Issuer = "http://localhost:5080";
+
+    public AuthApiFactory()
+        : this(Environments.Development, [])
+    {
+    }
+
+    internal AuthApiFactory(string environment, Dictionary<string, string?> settings)
+    {
+        Environment = environment;
+        Settings = settings;
+    }
+
+    public string Environment { get; }
+
+    public Dictionary<string, string?> Settings { get; }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment(Environment);
+
+        // UseSetting (e nao ConfigureAppConfiguration): o servidor le issuer e chaves ainda no builder.
+        builder.UseSetting("ConnectionStrings:AuthDb", "server=localhost;database=ignored;user=root;password=root;");
+        builder.UseSetting("Server:Issuer", Issuer);
+        builder.UseSetting("Server:RequireHttps", "false");
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
+        var databaseName = $"auth-tests-{Guid.NewGuid():N}";
+        builder.ConfigureServices(services =>
+        {
+            var descriptorsToRemove = services
+                .Where(d =>
+                    d.ServiceType == typeof(DbContextOptions<AuthDbContext>) ||
+                    d.ServiceType == typeof(DbContextOptions) ||
+                    // EF Core 9+/10 aplica TODAS as IDbContextOptionsConfiguration<T> registradas;
+                    // removemos a do MySQL para que so o InMemory valha.
+                    (d.ServiceType.FullName?.Contains("IDbContextOptionsConfiguration", StringComparison.Ordinal) == true
+                        && d.ServiceType.GenericTypeArguments.Contains(typeof(AuthDbContext))))
+                .ToList();
+
+            foreach (var descriptor in descriptorsToRemove)
+            {
+                services.Remove(descriptor);
+            }
+
+            services.AddDbContext<AuthDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        });
+    }
+}
