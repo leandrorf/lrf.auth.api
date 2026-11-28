@@ -1,0 +1,2 @@
+# Scripts de shell sempre com LF: com CRLF o bash do Git Bash e do CI quebra ($'\r').
+*.sh text eol=lf

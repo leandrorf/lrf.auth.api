@@ -1,4 +1,8 @@
+using Lrf.Auth.Application.Abstractions;
+using Lrf.Auth.Application.Authentication;
+using Lrf.Auth.Application.Users;
 using Lrf.Auth.Infrastructure.Persistence;
+using Lrf.Auth.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +13,7 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "AuthDb";
 
-    /// <summary>Registra o banco e o nucleo do OpenIddict com os stores de EF Core.</summary>
+    /// <summary>Registra o banco, os adaptadores, os casos de uso e o nucleo do OpenIddict com os stores de EF Core.</summary>
     public static OpenIddictBuilder AddAuthInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
@@ -21,6 +25,13 @@ public static class DependencyInjection
         {
             services.AddSingleton(TimeProvider.System);
         }
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
+
+        services.AddScoped<RegisterUserHandler>();
+        services.AddScoped<AuthenticateUserHandler>();
 
         return services.AddOpenIddict()
             .AddCore(options => options

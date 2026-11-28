@@ -1,3 +1,4 @@
+using Lrf.Auth.Api.Endpoints;
 using Lrf.Auth.Api.Setup;
 using Lrf.Auth.Infrastructure;
 using Lrf.Auth.Infrastructure.Persistence;
@@ -12,6 +13,7 @@ builder.AddStandardHealthChecks()
 builder.Services
     .AddAuthInfrastructure(builder.Configuration)
     .AddAuthServer(builder.Configuration, builder.Environment);
+builder.Services.AddProviderSession(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 
@@ -20,11 +22,12 @@ var app = builder.Build();
 app.UseCorrelationId();
 
 // O OpenIddict trata os pedidos do protocolo (discovery, JWKS, authorize, token) pelo middleware de
-// autenticacao.
+// autenticacao; o cookie de sessao tambem e lido aqui.
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
+app.MapAccountEndpoints();
 
 await InitializeDatabaseAsync(app);
 

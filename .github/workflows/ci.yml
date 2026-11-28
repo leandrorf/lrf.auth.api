@@ -98,13 +98,9 @@ jobs:
           echo "Provedor nao ficou pronto" >&2
           exit 1
 
-      - name: Discovery e JWKS
-        run: |
-          discovery=$(curl -fsS http://localhost:5081/.well-known/openid-configuration)
-          echo "$discovery" | jq -e '.issuer | startswith("http://localhost:5081")'
-          echo "$discovery" | jq -e '.token_endpoint == "http://localhost:5081/oauth/token"'
-          echo "$discovery" | jq -e '.code_challenge_methods_supported == ["S256"]'
-          curl -fsS http://localhost:5081/.well-known/jwks | jq -e '.keys | length == 1 and .[0].alg == "RS256"'
+      # Discovery e JWKS; cadastro, login, sessao, bloqueio e logout contra o MySQL real.
+      - name: Verificacoes
+        run: bash tests/smoke/check.sh
 
       - name: Logs (em falha)
         if: failure()

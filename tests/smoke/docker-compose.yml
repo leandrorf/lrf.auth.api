@@ -5,8 +5,8 @@
 #   export LRF_AUTH_SIGNING_KEY_PEM="$(openssl genrsa 2048 2>/dev/null)"
 #   export LRF_AUTH_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 #   docker compose -f tests/smoke/docker-compose.yml up -d --build
-#   curl http://localhost:5081/health/ready
-#   curl http://localhost:5081/.well-known/openid-configuration
+#   (espere http://localhost:5081/health/ready responder 200)
+#   bash tests/smoke/check.sh
 #   docker compose -f tests/smoke/docker-compose.yml down -v
 services:
   db:
