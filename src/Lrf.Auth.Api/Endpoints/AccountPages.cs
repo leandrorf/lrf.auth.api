@@ -33,7 +33,55 @@ public static class AccountPages
               <input id="password" name="password" type="password" autocomplete="current-password" required />
               <button type="submit">Entrar</button>
             </form>
+            <p class="alt"><a href="/account/forgot-password">Esqueci a senha</a></p>
             <p class="alt">Não tem conta? <a href="/account/register?returnUrl={Uri.EscapeDataString(returnUrl)}">Criar conta</a></p>
+            """);
+
+    public static string ForgotPassword(string antiforgeryField, string antiforgeryToken) =>
+        Layout("Esqueci a senha", null, $"""
+            <h1>Esqueci a senha</h1>
+            <p>Informe o e-mail da sua conta. Se ele estiver cadastrado, enviamos um link para você escolher uma senha nova.</p>
+            <form method="post" action="/account/forgot-password">
+              {Hidden(antiforgeryField, antiforgeryToken)}
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="username" required autofocus />
+              <button type="submit">Enviar link</button>
+            </form>
+            <p class="alt"><a href="/account/login">Voltar para o login</a></p>
+            """);
+
+    public static string ForgotPasswordSent() =>
+        Layout("Verifique seu e-mail", null, """
+            <h1>Verifique seu e-mail</h1>
+            <p role="status">Se existir uma conta com esse e-mail, enviamos um link para redefinir a senha. Ele vale por 30 minutos e funciona uma vez.</p>
+            <p class="alt"><a href="/account/login">Voltar para o login</a></p>
+            """);
+
+    public static string ResetPassword(string token, string antiforgeryField, string antiforgeryToken, string? error = null) =>
+        Layout("Nova senha", null, $"""
+            <h1>Escolha uma senha nova</h1>
+            {ErrorBlock(error)}
+            <form method="post" action="/account/reset-password">
+              {Hidden(antiforgeryField, antiforgeryToken)}
+              {Hidden("token", token)}
+              <label for="password">Senha nova</label>
+              <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required autofocus />
+              <button type="submit">Salvar senha</button>
+            </form>
+            """);
+
+    public static string ResetPasswordDone() =>
+        Layout("Senha alterada", null, """
+            <h1>Senha alterada</h1>
+            <p role="status">Sua senha foi alterada. Entre com a senha nova.</p>
+            <p class="alt"><a href="/account/login">Entrar</a></p>
+            """);
+
+    public static string ResetLinkInvalid(string message) =>
+        Layout("Link inválido", null, $"""
+            <h1>Link inválido</h1>
+            {ErrorBlock(message)}
+            <p class="alt"><a href="/account/forgot-password">Pedir um link novo</a></p>
             """);
 
     public static string Register(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, string? displayName = null, AppBranding? app = null) =>
