@@ -46,6 +46,16 @@ public sealed class MySqlDatabase : IAsyncLifetime
     }
 }
 
+/// <summary>
+/// As classes que usam MySQL rodam uma de cada vez: o conector da Oracle tem uma condicao de corrida ao abrir
+/// conexoes em paralelo (dicionario estatico no SSL), que derrubava um teste ao acaso no CI.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class MySqlCollection
+{
+    public const string Name = "MySql";
+}
+
 /// <summary>Teste que precisa de MySQL real: pulado quando <see cref="MySqlDatabase.EnvironmentVariable"/> nao esta definida.</summary>
 public sealed class MySqlFactAttribute : FactAttribute
 {

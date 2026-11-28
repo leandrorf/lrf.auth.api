@@ -279,7 +279,7 @@ bash tests/smoke/check.sh        # discovery, JWKS, cadastro, login, sessão, bl
 # Contrato OIDC de caixa-preta (só HTTP, como um app); qualquer quebra aqui é versão major:
 LRF_AUTH_CONTRACT_BASE_URL=http://localhost:5081 dotnet test tests/Lrf.Auth.ContractTests
 # Repositórios contra o MySQL real do compose (porta 3317; troque com LRF_AUTH_SMOKE_DB_PORT):
-LRF_AUTH_TEST_MYSQL='server=localhost;port=3317;user=root;password=smoke;' \
+LRF_AUTH_TEST_MYSQL='server=localhost;port=3317;user=root;password=smoke;SslMode=Disabled;AllowPublicKeyRetrieval=true;' \
   dotnet test tests/Lrf.Auth.IntegrationTests --filter Category=MySql
 docker compose -f tests/smoke/docker-compose.yml down -v
 ```

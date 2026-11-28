@@ -53,6 +53,11 @@ public static class DependencyInjection
             .AddCore(options => options
                 .UseEntityFrameworkCore()
                 .UseDbContext<AuthDbContext>()
-                .ReplaceDefaultEntities<Guid>());
+                .ReplaceDefaultEntities<Guid>()
+                // Sem ExecuteUpdate/ExecuteDelete: as revogacoes em lote do OpenIddict passam pela navegacao
+                // (token.Authorization.Id), que vira JOIN, e o provider MySQL da Oracle gera UPDATE ... FROM, que o
+                // MySQL nao aceita. Com isso a deteccao de reuso do refresh token nao revogava a cadeia. Carregando e
+                // salvando as entidades, funciona no MySQL (e no EF InMemory dos testes).
+                .DisableBulkOperations());
     }
 }

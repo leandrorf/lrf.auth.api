@@ -10,6 +10,7 @@ namespace Lrf.Auth.IntegrationTests.MySql;
 
 /// <summary>Repositorios contra MySQL real pelo provider da Oracle (consultas traduzidas para SQL e indices unicos).</summary>
 [Trait("Category", "MySql")]
+[Collection(MySqlCollection.Name)]
 public sealed class MySqlRepositoryTests(MySqlDatabase database) : IClassFixture<MySqlDatabase>
 {
     // Cada teste usa nomes proprios: o banco e compartilhado pela classe.
