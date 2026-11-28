@@ -80,6 +80,29 @@ internal sealed class InMemoryResourceStore : IResourceRepository, IUnitOfWork
     }
 }
 
+internal sealed class InMemoryClientRegistry : Lrf.Auth.Application.Clients.IClientRegistry
+{
+    public Dictionary<string, (Lrf.Auth.Domain.Clients.Client Client, string? Secret)> Clients { get; } = [];
+
+    public Task<bool> ExistsAsync(string clientId, CancellationToken cancellationToken) =>
+        Task.FromResult(Clients.ContainsKey(clientId));
+
+    public Task<Lrf.Auth.Domain.Clients.Client?> FindAsync(string clientId, CancellationToken cancellationToken) =>
+        Task.FromResult(Clients.TryGetValue(clientId, out var entry) ? entry.Client : null);
+
+    public Task CreateAsync(Lrf.Auth.Domain.Clients.Client client, string? secret, CancellationToken cancellationToken)
+    {
+        Clients[client.ClientId] = (client, secret);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlySet<string>> ListActiveRedirectOriginsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlySet<string>>(Clients.Values
+            .Where(e => e.Client.IsActive)
+            .SelectMany(e => e.Client.RedirectOrigins)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase));
+}
+
 internal sealed class CountingUnitOfWork : IUnitOfWork
 {
     public int Saves { get; private set; }

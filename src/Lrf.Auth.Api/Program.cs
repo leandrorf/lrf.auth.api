@@ -14,12 +14,16 @@ builder.Services
     .AddAuthInfrastructure(builder.Configuration)
     .AddAuthServer(builder.Configuration, builder.Environment);
 builder.Services.AddProviderSession(builder.Configuration);
+builder.Services.AddClientCors();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
 app.UseCorrelationId();
+
+// Antes da autenticacao: o preflight do /oauth/token e respondido aqui, sem chegar ao OpenIddict.
+app.UseClientCors();
 
 // O OpenIddict trata os pedidos do protocolo (discovery, JWKS, authorize, token) pelo middleware de
 // autenticacao; o cookie de sessao tambem e lido aqui.

@@ -17,8 +17,10 @@ public sealed class MySqlDatabase : IAsyncLifetime
 
     public static string? ServerConnection => Environment.GetEnvironmentVariable(EnvironmentVariable);
 
+    public string ConnectionString => $"{ServerConnection!.TrimEnd(';')};database={_database};";
+
     public AuthDbContext NewContext() => new(new DbContextOptionsBuilder<AuthDbContext>()
-        .UseMySQL($"{ServerConnection!.TrimEnd(';')};database={_database};")
+        .UseMySQL(ConnectionString)
         .Options);
 
     public async Task InitializeAsync()

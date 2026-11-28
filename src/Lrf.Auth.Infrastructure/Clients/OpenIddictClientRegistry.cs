@@ -1,0 +1,147 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using Lrf.Auth.Application.Clients;
+using Lrf.Auth.Domain.Clients;
+using OpenIddict.Abstractions;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+using DomainGrants = Lrf.Auth.Domain.Clients.GrantTypes;
+
+namespace Lrf.Auth.Infrastructure.Clients;
+
+/// <summary>
+/// Grava o cliente como aplicacao do OpenIddict (ADR-0015: o dominio de clientes traduz para os managers dele).
+/// Assim o proprio OpenIddict aplica no protocolo o que o cadastro diz:
+/// <list type="bullet">
+/// <item>redirect e post-logout so os cadastrados;</item>
+/// <item>endpoints, grants e escopos pelas permissoes (<c>ept:</c>, <c>gt:</c>, <c>scp:</c>);</item>
+/// <item>PKCE obrigatorio pelo requisito <c>ft:pkce</c>;</item>
+/// <item>segredo do cliente confidencial guardado em hash pelo manager.</item>
+/// </list>
+/// </summary>
+internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager applications) : IClientRegistry
+{
+    internal const string ActiveProperty = "lrf_active";
+
+    public async Task<bool> ExistsAsync(string clientId, CancellationToken cancellationToken) =>
+        await applications.FindByClientIdAsync(clientId, cancellationToken) is not null;
+
+    public async Task<Client?> FindAsync(string clientId, CancellationToken cancellationToken)
+    {
+        var application = await applications.FindByClientIdAsync(clientId, cancellationToken);
+        return application is null ? null : await ToClientAsync(application, cancellationToken);
+    }
+
+    public async Task CreateAsync(Client client, string? secret, CancellationToken cancellationToken)
+    {
+        var descriptor = new OpenIddictApplicationDescriptor
+        {
+            ClientId = client.ClientId,
+            ClientSecret = client.Type == ClientType.Confidential ? secret : null,
+            ClientType = client.Type == ClientType.Confidential ? ClientTypes.Confidential : ClientTypes.Public,
+            ApplicationType = ApplicationTypes.Web,
+            // Apps do proprio dono: sem tela de consentimento. Apps de terceiros pedem consentimento (IDP-15).
+            ConsentType = ConsentTypes.Implicit,
+            DisplayName = client.DisplayName,
+        };
+
+        foreach (var uri in client.RedirectUris)
+        {
+            descriptor.RedirectUris.Add(uri);
+        }
+
+        foreach (var uri in client.PostLogoutRedirectUris)
+        {
+            descriptor.PostLogoutRedirectUris.Add(uri);
+        }
+
+        if (client.GrantTypes.Contains(DomainGrants.AuthorizationCode))
+        {
+            descriptor.Permissions.Add(Permissions.Endpoints.Authorization);
+            descriptor.Permissions.Add(Permissions.ResponseTypes.Code);
+            descriptor.Permissions.Add(Permissions.GrantTypes.AuthorizationCode);
+            descriptor.Requirements.Add(Requirements.Features.ProofKeyForCodeExchange);
+        }
+
+        if (client.GrantTypes.Contains(DomainGrants.RefreshToken))
+        {
+            descriptor.Permissions.Add(Permissions.GrantTypes.RefreshToken);
+        }
+
+        if (client.GrantTypes.Contains(DomainGrants.ClientCredentials))
+        {
+            descriptor.Permissions.Add(Permissions.GrantTypes.ClientCredentials);
+        }
+
+        descriptor.Permissions.Add(Permissions.Endpoints.Token);
+
+        foreach (var scope in client.AllowedScopes)
+        {
+            descriptor.Permissions.Add(Permissions.Prefixes.Scope + scope);
+        }
+
+        descriptor.Properties[ActiveProperty] = JsonSerializer.SerializeToElement(client.IsActive);
+
+        await applications.CreateAsync(descriptor, cancellationToken);
+    }
+
+    public async Task<IReadOnlySet<string>> ListActiveRedirectOriginsAsync(CancellationToken cancellationToken)
+    {
+        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await foreach (var application in applications.ListAsync(count: null, offset: null, cancellationToken))
+        {
+            var client = await ToClientAsync(application, cancellationToken);
+            if (client.IsActive)
+            {
+                origins.UnionWith(client.RedirectOrigins);
+            }
+        }
+
+        return origins;
+    }
+
+    private async Task<Client> ToClientAsync(object application, CancellationToken cancellationToken)
+    {
+        var permissions = await applications.GetPermissionsAsync(application, cancellationToken);
+        var properties = await applications.GetPropertiesAsync(application, cancellationToken);
+
+        var grants = new HashSet<string>(StringComparer.Ordinal);
+        if (permissions.Contains(Permissions.GrantTypes.AuthorizationCode))
+        {
+            grants.Add(DomainGrants.AuthorizationCode);
+        }
+
+        if (permissions.Contains(Permissions.GrantTypes.RefreshToken))
+        {
+            grants.Add(DomainGrants.RefreshToken);
+        }
+
+        if (permissions.Contains(Permissions.GrantTypes.ClientCredentials))
+        {
+            grants.Add(DomainGrants.ClientCredentials);
+        }
+
+        var scopes = permissions
+            .Where(p => p.StartsWith(Permissions.Prefixes.Scope, StringComparison.Ordinal))
+            .Select(p => p[Permissions.Prefixes.Scope.Length..])
+            .ToHashSet(StringComparer.Ordinal);
+
+        return Client.FromTrusted(
+            await applications.GetClientIdAsync(application, cancellationToken) ?? string.Empty,
+            await applications.GetClientTypeAsync(application, cancellationToken) == ClientTypes.Confidential
+                ? ClientType.Confidential
+                : ClientType.Public,
+            await applications.GetDisplayNameAsync(application, cancellationToken) ?? string.Empty,
+            ToUris(await applications.GetRedirectUrisAsync(application, cancellationToken)),
+            ToUris(await applications.GetPostLogoutRedirectUrisAsync(application, cancellationToken)),
+            grants,
+            scopes,
+            IsActive(properties));
+    }
+
+    private static List<Uri> ToUris(ImmutableArray<string> values) =>
+        values.Select(v => new Uri(v, UriKind.Absolute)).ToList();
+
+    // Sem a propriedade (cadastro antigo ou feito fora do provedor), o cliente conta como ativo.
+    private static bool IsActive(ImmutableDictionary<string, JsonElement> properties) =>
+        !properties.TryGetValue(ActiveProperty, out var value) || value.ValueKind != JsonValueKind.False;
+}
