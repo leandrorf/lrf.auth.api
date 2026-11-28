@@ -12,10 +12,14 @@ builder.AddStandardHealthChecks()
 
 builder.Services
     .AddAuthInfrastructure(builder.Configuration)
-    .AddAuthServer(builder.Configuration, builder.Environment);
+    .AddAuthServer(builder.Configuration, builder.Environment)
+    .AddAdminValidation();
 builder.Services.AddProviderSession(builder.Configuration);
 builder.Services.AddClientCors();
-builder.Services.AddAuthorization();
+builder.Services.AddAdminAuthorization();
+// Enums como texto no JSON da API de administracao ("Public", "Confidential").
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
@@ -33,8 +37,10 @@ app.UseAuthorization();
 app.MapHealthEndpoints();
 app.MapAccountEndpoints();
 app.MapOAuthEndpoints();
+app.MapAdminEndpoints();
 
 await InitializeDatabaseAsync(app);
+await app.RunBootstrapAsync();
 
 app.Run();
 

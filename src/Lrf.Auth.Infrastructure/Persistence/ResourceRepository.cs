@@ -9,6 +9,9 @@ internal sealed class ResourceRepository(AuthDbContext db) : IResourceRepository
     public Task<ApiResource?> GetByNameAsync(string name, CancellationToken cancellationToken) =>
         db.ApiResources.FirstOrDefaultAsync(r => r.Name == name, cancellationToken);
 
+    public async Task<IReadOnlyList<ApiResource>> ListAsync(CancellationToken cancellationToken) =>
+        await db.ApiResources.AsNoTracking().OrderBy(r => r.Name).ToListAsync(cancellationToken);
+
     public Task<bool> ExistsByNameOrAudienceAsync(string name, string audience, CancellationToken cancellationToken) =>
         db.ApiResources.AnyAsync(r => r.Name == name || r.Audience == audience, cancellationToken);
 

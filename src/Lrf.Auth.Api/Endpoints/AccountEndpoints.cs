@@ -56,7 +56,7 @@ public static class AccountEndpoints
                 var apiResult = await handler.HandleAsync(new AuthenticateUserCommand(request?.Email, request?.Password), cancellationToken);
                 if (apiResult.IsFailure)
                 {
-                    return Problem(apiResult.Error);
+                    return ErrorResults.Problem(apiResult.Error);
                 }
 
                 await SignInAsync(http, apiResult.Value);
@@ -77,7 +77,7 @@ public static class AccountEndpoints
                 var tokens = antiforgery.GetAndStoreTokens(http);
                 return Html(
                     AccountPages.Login(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email),
-                    StatusFor(result.Error));
+                    ErrorResults.StatusFor(result.Error));
             }
 
             await SignInAsync(http, result.Value);
@@ -109,7 +109,7 @@ public static class AccountEndpoints
                     new RegisterUserCommand(request?.Email, request?.Password, request?.DisplayName), cancellationToken);
                 return apiResult.IsSuccess
                     ? Results.Created($"/account/{apiResult.Value.UserId}", apiResult.Value)
-                    : Problem(apiResult.Error);
+                    : ErrorResults.Problem(apiResult.Error);
             }
 
             var (form, rejection) = await ReadProtectedFormAsync(http, antiforgery, cancellationToken);
@@ -127,7 +127,7 @@ public static class AccountEndpoints
                 var tokens = antiforgery.GetAndStoreTokens(http);
                 return Html(
                     AccountPages.Register(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, displayName),
-                    StatusFor(result.Error));
+                    ErrorResults.StatusFor(result.Error));
             }
 
             // Quem acabou de criar a conta pelo navegador ja sai com a sessao aberta.
@@ -198,19 +198,4 @@ public static class AccountEndpoints
 
     private static IResult Html(string content, int statusCode = StatusCodes.Status200OK) =>
         Results.Content(content, AccountPages.ContentType, statusCode: statusCode);
-
-    private static int StatusFor(Error error) => error.Type switch
-    {
-        ErrorType.Validation => StatusCodes.Status400BadRequest,
-        ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
-        ErrorType.Forbidden => StatusCodes.Status403Forbidden,
-        ErrorType.NotFound => StatusCodes.Status404NotFound,
-        ErrorType.Conflict => StatusCodes.Status409Conflict,
-        _ => StatusCodes.Status500InternalServerError,
-    };
-
-    private static IResult Problem(Error error) => Results.Problem(
-        title: error.Description,
-        statusCode: StatusFor(error),
-        extensions: new Dictionary<string, object?> { ["code"] = error.Code });
 }

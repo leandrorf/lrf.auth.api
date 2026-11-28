@@ -31,28 +31,81 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
         return application is null ? null : await ToClientAsync(application, cancellationToken);
     }
 
-    public async Task CreateAsync(Client client, string? secret, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Client>> ListAsync(CancellationToken cancellationToken)
     {
-        var descriptor = new OpenIddictApplicationDescriptor
+        var result = new List<Client>();
+        await foreach (var application in applications.ListAsync(count: null, offset: null, cancellationToken))
         {
-            ClientId = client.ClientId,
-            ClientSecret = client.Type == ClientType.Confidential ? secret : null,
-            ClientType = client.Type == ClientType.Confidential ? ClientTypes.Confidential : ClientTypes.Public,
-            ApplicationType = ApplicationTypes.Web,
-            // Apps do proprio dono: sem tela de consentimento. Apps de terceiros pedem consentimento (IDP-15).
-            ConsentType = ConsentTypes.Implicit,
-            DisplayName = client.DisplayName,
-        };
+            result.Add(await ToClientAsync(application, cancellationToken));
+        }
 
+        return result.OrderBy(c => c.ClientId, StringComparer.Ordinal).ToList();
+    }
+
+    public async Task SaveAsync(Client client, string? newSecret, CancellationToken cancellationToken)
+    {
+        var application = await applications.FindByClientIdAsync(client.ClientId, cancellationToken);
+        if (application is null)
+        {
+            var descriptor = new OpenIddictApplicationDescriptor
+            {
+                ClientSecret = client.Type == ClientType.Confidential ? newSecret : null,
+            };
+            Apply(client, descriptor);
+            await applications.CreateAsync(descriptor, cancellationToken);
+            return;
+        }
+
+        var current = new OpenIddictApplicationDescriptor();
+        await applications.PopulateAsync(current, application, cancellationToken);
+        Apply(client, current);
+        await applications.UpdateAsync(application, current, cancellationToken);
+
+        // O manager guarda o segredo novo em hash; sem segredo novo, o gravado continua.
+        if (client.Type == ClientType.Confidential && !string.IsNullOrEmpty(newSecret))
+        {
+            await applications.UpdateAsync(application, newSecret, cancellationToken);
+        }
+    }
+
+    public async Task<IReadOnlySet<string>> ListActiveRedirectOriginsAsync(CancellationToken cancellationToken)
+    {
+        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var client in await ListAsync(cancellationToken))
+        {
+            if (client.IsActive)
+            {
+                origins.UnionWith(client.RedirectOrigins);
+            }
+        }
+
+        return origins;
+    }
+
+    /// <summary>Escreve no descritor tudo o que vem do cadastro (o segredo e tratado a parte).</summary>
+    private static void Apply(Client client, OpenIddictApplicationDescriptor descriptor)
+    {
+        descriptor.ClientId = client.ClientId;
+        descriptor.ClientType = client.Type == ClientType.Confidential ? ClientTypes.Confidential : ClientTypes.Public;
+        descriptor.ApplicationType = ApplicationTypes.Web;
+        // Apps do proprio dono: sem tela de consentimento. Apps de terceiros pedem consentimento (IDP-15).
+        descriptor.ConsentType = ConsentTypes.Implicit;
+        descriptor.DisplayName = client.DisplayName;
+
+        descriptor.RedirectUris.Clear();
         foreach (var uri in client.RedirectUris)
         {
             descriptor.RedirectUris.Add(uri);
         }
 
+        descriptor.PostLogoutRedirectUris.Clear();
         foreach (var uri in client.PostLogoutRedirectUris)
         {
             descriptor.PostLogoutRedirectUris.Add(uri);
         }
+
+        descriptor.Permissions.Clear();
+        descriptor.Requirements.Clear();
 
         if (client.GrantTypes.Contains(DomainGrants.AuthorizationCode))
         {
@@ -87,23 +140,6 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
         }
 
         descriptor.Properties[ActiveProperty] = JsonSerializer.SerializeToElement(client.IsActive);
-
-        await applications.CreateAsync(descriptor, cancellationToken);
-    }
-
-    public async Task<IReadOnlySet<string>> ListActiveRedirectOriginsAsync(CancellationToken cancellationToken)
-    {
-        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await foreach (var application in applications.ListAsync(count: null, offset: null, cancellationToken))
-        {
-            var client = await ToClientAsync(application, cancellationToken);
-            if (client.IsActive)
-            {
-                origins.UnionWith(client.RedirectOrigins);
-            }
-        }
-
-        return origins;
     }
 
     private async Task<Client> ToClientAsync(object application, CancellationToken cancellationToken)

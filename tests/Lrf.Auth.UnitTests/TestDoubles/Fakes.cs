@@ -51,6 +51,9 @@ internal sealed class InMemoryResourceStore : IResourceRepository, IUnitOfWork
     public Task<ApiResource?> GetByNameAsync(string name, CancellationToken cancellationToken) =>
         Task.FromResult(_saved.Select(s => s.Resource).FirstOrDefault(r => r.Name == name));
 
+    public Task<IReadOnlyList<ApiResource>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(SavedResources);
+
     public Task<bool> ExistsByNameOrAudienceAsync(string name, string audience, CancellationToken cancellationToken) =>
         Task.FromResult(_saved.Any(s => s.Resource.Name == name || s.Resource.Audience == audience));
 
@@ -90,8 +93,12 @@ internal sealed class InMemoryClientRegistry : Lrf.Auth.Application.Clients.ICli
     public Task<Lrf.Auth.Domain.Clients.Client?> FindAsync(string clientId, CancellationToken cancellationToken) =>
         Task.FromResult(Clients.TryGetValue(clientId, out var entry) ? entry.Client : null);
 
-    public Task CreateAsync(Lrf.Auth.Domain.Clients.Client client, string? secret, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Lrf.Auth.Domain.Clients.Client>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Lrf.Auth.Domain.Clients.Client>>(Clients.Values.Select(e => e.Client).ToList());
+
+    public Task SaveAsync(Lrf.Auth.Domain.Clients.Client client, string? newSecret, CancellationToken cancellationToken)
     {
+        var secret = newSecret ?? (Clients.TryGetValue(client.ClientId, out var current) ? current.Secret : null);
         Clients[client.ClientId] = (client, secret);
         return Task.CompletedTask;
     }
