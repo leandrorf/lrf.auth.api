@@ -74,6 +74,13 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
 
         descriptor.Permissions.Add(Permissions.Endpoints.Token);
 
+        // IDP-7: todo app pode revogar os proprios tokens; o logout OIDC so com redirect de logout cadastrado.
+        descriptor.Permissions.Add(Permissions.Endpoints.Revocation);
+        if (client.PostLogoutRedirectUris.Count > 0)
+        {
+            descriptor.Permissions.Add(Permissions.Endpoints.EndSession);
+        }
+
         foreach (var scope in client.AllowedScopes)
         {
             descriptor.Permissions.Add(Permissions.Prefixes.Scope + scope);

@@ -11,6 +11,7 @@ internal static class ClientSeed
     public const string SpaClientId = "expense-tracking-spa";
     public const string SpaRedirect = "http://localhost:5173/callback";
     public const string SpaOrigin = "http://localhost:5173";
+    public const string SpaPostLogoutRedirect = "http://localhost:5173/";
     public const string ServiceClientId = "expense-tracking-service";
     public const string ServiceSecret = "service-secret-with-at-least-32-chars!";
 
@@ -28,7 +29,7 @@ internal static class ClientSeed
         var register = services.GetRequiredService<RegisterClientHandler>();
         var spa = await register.HandleAsync(new RegisterClientCommand(
             SpaClientId, ClientType.Public, "Expense Tracking",
-            [SpaRedirect], [], [GrantTypes.AuthorizationCode, GrantTypes.RefreshToken],
+            [SpaRedirect], [SpaPostLogoutRedirect], [GrantTypes.AuthorizationCode, GrantTypes.RefreshToken],
             ["openid", "profile", "offline_access", "expenses.read", "expenses.write"], null), default);
         Assert.True(spa.IsSuccess, spa.IsFailure ? spa.Error.Description : null);
 

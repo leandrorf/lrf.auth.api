@@ -7,9 +7,9 @@ As decisões de arquitetura estão na
 [ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
 e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
 
-> **Estado (IDP-6):** emite tokens. Authorization Code + PKCE, refresh token com rotação, client credentials
-> e userinfo, sobre contas, recursos e clientes. Revogação e logout chegam com a IDP-7; cadastro de apps e
-> de recursos pela API, com a IDP-8.
+> **Estado (IDP-7):** emite tokens. Authorization Code + PKCE, refresh token com rotação, client credentials,
+> userinfo, revogação e logout OIDC, sobre contas, recursos e clientes. Cadastro de apps e de recursos pela
+> API chega com a IDP-8.
 
 ## Stack
 
@@ -28,6 +28,8 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `/oauth/authorize` | Authorization Code + PKCE (só `S256`) |
 | `/oauth/token` | Code, refresh token e client credentials |
 | `/oauth/userinfo` | Dados da pessoa do access token (`sub`; `name` com `profile`; `email` com `email`) |
+| `POST /oauth/revoke` | Revoga um refresh token (RFC 7009); responde 200 mesmo para token desconhecido |
+| `/oauth/logout` | Logout OIDC (`end_session`): fecha a sessão e volta ao `post_logout_redirect_uri` cadastrado do app |
 | `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` |
 | `GET/POST /account/register` | Tela de cadastro; o POST cria a conta, abre a sessão e volta ao `returnUrl` |
 | `POST /account/logout` | Encerra a sessão do provedor |
