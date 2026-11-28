@@ -114,6 +114,22 @@ public sealed partial class ApiResource
         return scope;
     }
 
+    /// <summary>Troca nome de exibicao e descricao (IDP-8). Nome e audiencia nao mudam: estao nos tokens ja emitidos.</summary>
+    public Result UpdateDetails(string? displayName, string? description, DateTimeOffset nowUtc)
+    {
+        var display = string.IsNullOrWhiteSpace(displayName) ? Name : displayName.Trim();
+        var textError = ValidateTexts(display, description);
+        if (textError is not null)
+        {
+            return Result.Failure(textError);
+        }
+
+        DisplayName = display;
+        Description = Normalize(description);
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
     public Result RemoveScope(string name, DateTimeOffset nowUtc)
     {
         var scope = _scopes.FirstOrDefault(s => s.Name == name);

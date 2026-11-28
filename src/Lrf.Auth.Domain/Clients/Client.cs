@@ -87,7 +87,8 @@ public sealed partial class Client
         IEnumerable<string>? postLogoutRedirectUris,
         IEnumerable<string>? grantTypes,
         IEnumerable<string>? allowedScopes,
-        string? secret)
+        string? secret,
+        bool secretAlreadyStored = false)
     {
         var id = clientId?.Trim() ?? string.Empty;
         if (!ClientIdRegex().IsMatch(id) || id.Length > ClientIdMaxLength)
@@ -130,7 +131,9 @@ public sealed partial class Client
             return Failure("client.public_with_secret", "Cliente publico nao tem segredo.");
         }
 
-        if (type == ClientType.Confidential && (!hasSecret || secret!.Length < MinimumSecretLength))
+        // Na alteracao de um confidencial, o segredo gravado continua valendo quando nao vem outro.
+        if (type == ClientType.Confidential && hasSecret && secret!.Length < MinimumSecretLength
+            || type == ClientType.Confidential && !hasSecret && !secretAlreadyStored)
         {
             return Failure("client.weak_secret", $"Cliente confidencial precisa de segredo com pelo menos {MinimumSecretLength} caracteres.");
         }
@@ -161,6 +164,27 @@ public sealed partial class Client
 
         return new Client(id, type, display, redirects.Value, postLogout.Value, grants, scopes, isActive: true);
     }
+
+    /// <summary>
+    /// Alteracao pelo administrador ou pelo bootstrap (IDP-8): valida tudo de novo com as mesmas regras do
+    /// cadastro. O tipo nao muda (publico e confidencial tratam segredo de jeitos diferentes).
+    /// </summary>
+    public Result<Client> Update(
+        string? displayName,
+        IEnumerable<string>? redirectUris,
+        IEnumerable<string>? postLogoutRedirectUris,
+        IEnumerable<string>? grantTypes,
+        IEnumerable<string>? allowedScopes,
+        string? newSecret)
+    {
+        var updated = Create(ClientId, Type, displayName, redirectUris, postLogoutRedirectUris, grantTypes, allowedScopes,
+            newSecret, secretAlreadyStored: Type == ClientType.Confidential);
+        return updated.IsSuccess ? updated.Value.WithActive(IsActive) : updated;
+    }
+
+    /// <summary>Ativa ou desativa (IDP-8). Desativado, o app nao recebe codigo nem token, e sai do CORS.</summary>
+    public Client WithActive(bool isActive) =>
+        new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, isActive);
 
     /// <summary>Reconstrucao a partir do que ja foi validado e gravado (adaptador de persistencia).</summary>
     public static Client FromTrusted(

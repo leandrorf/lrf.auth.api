@@ -159,7 +159,7 @@ public sealed class OAuthFlowTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.True(OAuthBrowser.IsLoginPage(response.Headers.Location!));
-        Assert.DoesNotContain("prompt", Uri.UnescapeDataString(response.Headers.Location.Query));
+        Assert.DoesNotContain("prompt", Uri.UnescapeDataString(response.Headers.Location!.Query));
     }
 
     // ---- Refresh token com rotacao ----

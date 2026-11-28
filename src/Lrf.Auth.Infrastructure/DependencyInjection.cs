@@ -43,6 +43,11 @@ public static class DependencyInjection
 
         services.AddScoped<IClientRegistry, OpenIddictClientRegistry>();
         services.AddScoped<RegisterClientHandler>();
+        services.AddScoped<UpdateClientHandler>();
+        services.AddScoped<SetClientActiveHandler>();
+        services.AddScoped<UpdateResourceHandler>();
+        services.AddScoped<RemoveScopeHandler>();
+        services.AddScoped<Lrf.Auth.Application.Bootstrap.ReconcileBootstrapHandler>();
 
         return services.AddOpenIddict()
             .AddCore(options => options

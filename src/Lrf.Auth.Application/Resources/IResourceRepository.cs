@@ -7,6 +7,8 @@ public interface IResourceRepository
 {
     Task<ApiResource?> GetByNameAsync(string name, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<ApiResource>> ListAsync(CancellationToken cancellationToken);
+
     Task<bool> ExistsByNameOrAudienceAsync(string name, string audience, CancellationToken cancellationToken);
 
     /// <summary>Dos nomes informados, os que ja sao escopo de algum recurso.</summary>

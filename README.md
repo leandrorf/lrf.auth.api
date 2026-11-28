@@ -7,9 +7,9 @@ As decisões de arquitetura estão na
 [ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
 e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
 
-> **Estado (IDP-7):** emite tokens. Authorization Code + PKCE, refresh token com rotação, client credentials,
-> userinfo, revogação e logout OIDC, sobre contas, recursos e clientes. Cadastro de apps e de recursos pela
-> API chega com a IDP-8.
+> **Estado (IDP-8):** emite tokens (Authorization Code + PKCE, refresh com rotação, client credentials,
+> userinfo, revogação e logout OIDC). Apps e APIs são cadastrados pela API de administração ou pelo
+> bootstrap declarativo, sem reiniciar.
 
 ## Stack
 
@@ -163,9 +163,94 @@ services:
 
 ### Cadastrar um app
 
-Ainda não disponível. A IDP-8 traz a API de administração (`/admin/clients`, `/admin/resources`,
-`/admin/scopes`) e o bootstrap declarativo (`Bootstrap:*`), que cadastram clientes, recursos e
-escopos sem reiniciar o servidor. Esta seção passa a ter o passo a passo nessa história.
+Há dois caminhos, com as mesmas regras e as mesmas validações:
+
+- **Bootstrap declarativo:** a configuração do container declara o que deve existir. Serve para o compose de
+  cada app.
+- **API de administração:** cadastra e altera com o provedor no ar. Serve para scripts e ferramentas.
+
+Nos dois casos a mudança vale na próxima autorização, sem reiniciar.
+
+#### 1. Bootstrap declarativo
+
+Na subida, o provedor cria o que falta e reconcilia o que está declarado:
+
+- **Recursos:** ganham os escopos que faltam. Escopos não declarados ficam, e a audiência não muda.
+- **Clientes:** valem como declarados (redirects, grants, escopos, ativo e o segredo, quando informado).
+- **Usuários:** são criados se o e-mail não existe. A senha de quem já existe não é trocada.
+
+Um erro de configuração impede a subida, com a lista do que está errado. Exemplo de compose:
+
+```yaml
+environment:
+  # A API e os escopos dela
+  Bootstrap__Resources__minha-api__DisplayName: Minha API
+  Bootstrap__Resources__minha-api__Scopes__0: pedidos.read
+  Bootstrap__Resources__minha-api__Scopes__1: pedidos.write
+  # A SPA (cliente público, PKCE)
+  Bootstrap__Clients__minha-spa__Type: Public
+  Bootstrap__Clients__minha-spa__DisplayName: Meu App
+  Bootstrap__Clients__minha-spa__RedirectUris__0: https://app.exemplo.com/callback
+  Bootstrap__Clients__minha-spa__PostLogoutRedirectUris__0: https://app.exemplo.com/
+  Bootstrap__Clients__minha-spa__GrantTypes__0: authorization_code
+  Bootstrap__Clients__minha-spa__GrantTypes__1: refresh_token
+  Bootstrap__Clients__minha-spa__Scopes__0: openid
+  Bootstrap__Clients__minha-spa__Scopes__1: profile
+  Bootstrap__Clients__minha-spa__Scopes__2: offline_access
+  Bootstrap__Clients__minha-spa__Scopes__3: pedidos.read
+  # Um serviço (cliente confidencial, client credentials)
+  Bootstrap__Clients__meu-servico__Type: Confidential
+  Bootstrap__Clients__meu-servico__GrantTypes__0: client_credentials
+  Bootstrap__Clients__meu-servico__Scopes__0: pedidos.read
+  Bootstrap__Clients__meu-servico__Secret: ${MEU_SERVICO_SECRET}
+  # Quem administra o provedor (escopo auth.admin)
+  Bootstrap__Clients__admin-cli__Type: Confidential
+  Bootstrap__Clients__admin-cli__GrantTypes__0: client_credentials
+  Bootstrap__Clients__admin-cli__Scopes__0: auth.admin
+  Bootstrap__Clients__admin-cli__Secret: ${ADMIN_CLI_SECRET}
+  # Usuário inicial (opcional)
+  Bootstrap__Users__demo__Email: demo@exemplo.com
+  Bootstrap__Users__demo__Password: ${DEMO_PASSWORD}
+```
+
+A API valida o token com o `aud` igual ao nome do recurso (`minha-api`, ou a `Audience` declarada) e lê
+os escopos da claim `scope`.
+
+#### 2. API de administração
+
+Rotas protegidas por um access token com o escopo `auth.admin`, emitido para o recurso de sistema
+`lrf-auth-admin`. Esse recurso sempre existe. O token vem do client credentials de um cliente com esse
+escopo:
+
+```bash
+TOKEN=$(curl -s -X POST https://auth.exemplo.com/oauth/token \
+  -d grant_type=client_credentials -d client_id=admin-cli -d client_secret=$ADMIN_CLI_SECRET \
+  -d scope=auth.admin | jq -r .access_token)
+
+# API e escopos
+curl -X POST https://auth.exemplo.com/admin/resources -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"minha-api","scopes":[{"name":"pedidos.read"},{"name":"pedidos.write"}]}'
+
+# SPA
+curl -X POST https://auth.exemplo.com/admin/clients -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"clientId":"minha-spa","type":"Public","displayName":"Meu App",
+       "redirectUris":["https://app.exemplo.com/callback"],
+       "postLogoutRedirectUris":["https://app.exemplo.com/"],
+       "grantTypes":["authorization_code","refresh_token"],
+       "scopes":["openid","profile","offline_access","pedidos.read"]}'
+```
+
+| Rota | Para quê |
+|---|---|
+| `GET/POST /admin/resources`, `GET/PUT /admin/resources/{nome}` | Lista, cadastra, lê e altera recursos (nome de exibição e descrição) |
+| `POST /admin/resources/{nome}/scopes`, `DELETE /admin/resources/{nome}/scopes/{escopo}` | Acrescenta e remove escopos; escopo removido passa a dar `invalid_scope` |
+| `GET/POST /admin/clients`, `GET/PUT /admin/clients/{id}` | Lista, cadastra, lê e altera clientes (`secret` no PUT troca o segredo) |
+| `POST /admin/clients/{id}/deactivate`, `.../activate` | Desativa e reativa; desativado, o app não recebe código nem token e sai do CORS |
+
+As respostas nunca trazem o segredo. Erros saem como problem details com `code` (ex.: `client.weak_secret`,
+`client.unknown_scope`, `scope.in_use`).
 
 ## Desenvolvimento
 

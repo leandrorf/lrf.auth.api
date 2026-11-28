@@ -39,5 +39,26 @@ services:
       Server__RequireHttps: "false"
       Keys__SigningKeyPem: ${LRF_AUTH_SIGNING_KEY_PEM:?gere com openssl genrsa 2048}
       Keys__EncryptionKey: ${LRF_AUTH_ENCRYPTION_KEY:?gere com openssl rand -base64 32}
+      # IDP-8: bootstrap declarativo, como o compose de um app faria. Segredos so de teste.
+      Bootstrap__Resources__smoke-api__DisplayName: Smoke API
+      Bootstrap__Resources__smoke-api__Scopes__0: smoke.read
+      Bootstrap__Clients__smoke-spa__Type: Public
+      Bootstrap__Clients__smoke-spa__RedirectUris__0: http://localhost:5199/callback
+      Bootstrap__Clients__smoke-spa__PostLogoutRedirectUris__0: http://localhost:5199/
+      Bootstrap__Clients__smoke-spa__GrantTypes__0: authorization_code
+      Bootstrap__Clients__smoke-spa__GrantTypes__1: refresh_token
+      Bootstrap__Clients__smoke-spa__Scopes__0: openid
+      Bootstrap__Clients__smoke-spa__Scopes__1: offline_access
+      Bootstrap__Clients__smoke-spa__Scopes__2: smoke.read
+      Bootstrap__Clients__smoke-service__Type: Confidential
+      Bootstrap__Clients__smoke-service__GrantTypes__0: client_credentials
+      Bootstrap__Clients__smoke-service__Scopes__0: smoke.read
+      Bootstrap__Clients__smoke-service__Secret: smoke-service-secret-with-32-chars!!
+      Bootstrap__Clients__smoke-admin__Type: Confidential
+      Bootstrap__Clients__smoke-admin__GrantTypes__0: client_credentials
+      Bootstrap__Clients__smoke-admin__Scopes__0: auth.admin
+      Bootstrap__Clients__smoke-admin__Secret: smoke-admin-secret-with-32-chars!!!!
+      Bootstrap__Users__demo__Email: demo@smoke.test
+      Bootstrap__Users__demo__Password: Smoke-password-1
     ports:
       - "5081:8080"

@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
 # Verificacoes do container real (job "container smoke" do CI; roda igual no Git Bash local).
-# Espera o provedor de tests/smoke/docker-compose.yml no ar em $BASE.
+# Espera o provedor de tests/smoke/docker-compose.yml no ar em $BASE, com o bootstrap de la.
 set -euo pipefail
 
 BASE="${BASE:-http://localhost:5081}"
+REDIRECT="http://localhost:5199/callback"
 JAR="$(mktemp)"
-trap 'rm -f "$JAR"' EXIT
+BROWSER="$(mktemp)"
+trap 'rm -f "$JAR" "$BROWSER"' EXIT
 
 fail() { echo "FALHOU: $*" >&2; exit 1; }
 ok() { echo "ok: $*"; }
 
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 json_post() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
+json_field() { sed -nE "s/.*\"$1\": *\"([^\"]*)\".*/\1/p"; }
+location() { curl -s -o /dev/null -w '%{redirect_url}' "$@"; }
+query_param() { sed -nE "s/.*[?&]$1=([^&]*).*/\1/p"; }
+urlencode() { printf '%s' "$1" | od -An -tx1 | tr -d ' \n' | sed 's/../%&/g'; }
+token() {
+  curl -s -X POST "$BASE/oauth/token" -d grant_type=client_credentials -d "client_id=$1" \
+    --data-urlencode "client_secret=$2" -d "scope=$3" | json_field access_token
+}
 
 # Discovery e JWKS (IDP-2).
 discovery="$(curl -fsS "$BASE/.well-known/openid-configuration")"
@@ -39,3 +49,48 @@ ok "bloqueio depois de 5 senhas erradas"
 [ "$(status -X POST -b "$JAR" -c "$JAR" "$BASE/account/logout")" = 204 ] || fail "logout"
 [ "$(status -b "$JAR" "$BASE/account/me")" = 401 ] || fail "sessao encerrada"
 ok "logout"
+
+# Bootstrap e API de administracao (IDP-8).
+admin="$(token smoke-admin 'smoke-admin-secret-with-32-chars!!!!' auth.admin)"
+[ -n "$admin" ] || fail "token de administracao"
+clients="$(curl -fsS -H "Authorization: Bearer $admin" "$BASE/admin/clients")"
+for id in smoke-admin smoke-service smoke-spa; do grep -q "\"clientId\":\"$id\"" <<<"$clients" || fail "bootstrap do cliente $id"; done
+[ "$(status "$BASE/admin/clients")" = 401 ] || fail "API de administracao sem token"
+ok "bootstrap e API de administracao"
+
+# Client credentials (IDP-6).
+[ -n "$(token smoke-service 'smoke-service-secret-with-32-chars!!' smoke.read)" ] || fail "client credentials"
+ok "client credentials"
+
+# Authorization Code + PKCE pela tela de login, refresh com rotacao e revogacao (IDP-6, IDP-7).
+verifier="$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\r\n' | cut -c1-64)"
+challenge="$(printf '%s' "$verifier" | openssl dgst -binary -sha256 | openssl base64 | tr '+/' '-_' | tr -d '=\r\n')"
+authorize="$BASE/oauth/authorize?response_type=code&client_id=smoke-spa&state=s1&scope=openid%20offline_access%20smoke.read"
+authorize="$authorize&redirect_uri=$(urlencode "$REDIRECT")&code_challenge=$challenge&code_challenge_method=S256"
+
+login_url="$(location -c "$BROWSER" -b "$BROWSER" "$authorize")"
+grep -q '/account/login?returnUrl=' <<<"$login_url" || fail "authorize sem sessao deveria ir para o login ($login_url)"
+form="$(curl -s -c "$BROWSER" -b "$BROWSER" "$login_url")"
+antiforgery="$(sed -nE 's/.*name="__RequestVerificationToken" value="([^"]+)".*/\1/p' <<<"$form")"
+return_url="$(sed -nE 's/.*name="returnUrl" value="([^"]+)".*/\1/p' <<<"$form" | sed 's/&amp;/\&/g')"
+back="$(location -c "$BROWSER" -b "$BROWSER" -X POST "$BASE/account/login" \
+  --data-urlencode "email=demo@smoke.test" --data-urlencode "password=Smoke-password-1" \
+  --data-urlencode "returnUrl=$return_url" --data-urlencode "__RequestVerificationToken=$antiforgery")"
+callback="$(location -c "$BROWSER" -b "$BROWSER" "$back")"
+code="$(query_param code <<<"$callback")"
+[ -n "$code" ] || fail "codigo de autorizacao ($callback)"
+
+tokens="$(curl -s -X POST "$BASE/oauth/token" -d grant_type=authorization_code --data-urlencode "code=$code" \
+  --data-urlencode "redirect_uri=$REDIRECT" -d client_id=smoke-spa -d "code_verifier=$verifier")"
+access="$(json_field access_token <<<"$tokens")"
+refresh="$(json_field refresh_token <<<"$tokens")"
+[ -n "$access" ] && [ -n "$refresh" ] || fail "troca do codigo por tokens ($tokens)"
+ok "authorization code + PKCE pela tela de login"
+
+refresh_with() { curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/oauth/token" -d grant_type=refresh_token --data-urlencode "refresh_token=$1" -d client_id=smoke-spa; }
+new_refresh="$(curl -s -X POST "$BASE/oauth/token" -d grant_type=refresh_token --data-urlencode "refresh_token=$refresh" -d client_id=smoke-spa | json_field refresh_token)"
+[ -n "$new_refresh" ] || fail "refresh"
+[ "$(refresh_with "$refresh")" = 400 ] || fail "refresh token antigo deveria ter deixado de valer"
+[ "$(status -X POST "$BASE/oauth/revoke" --data-urlencode "token=$new_refresh" -d client_id=smoke-spa)" = 200 ] || fail "revogacao"
+[ "$(refresh_with "$new_refresh")" = 400 ] || fail "refresh token revogado deveria ter deixado de valer"
+ok "refresh com rotacao e revogacao"

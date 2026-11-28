@@ -11,7 +11,10 @@ public interface IClientRegistry
 
     Task<Client?> FindAsync(string clientId, CancellationToken cancellationToken);
 
-    Task CreateAsync(Client client, string? secret, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Client>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Cria ou atualiza. <paramref name="newSecret"/> nulo mantem o segredo gravado.</summary>
+    Task SaveAsync(Client client, string? newSecret, CancellationToken cancellationToken);
 
     /// <summary>Origens dos redirects dos clientes ativos (CORS do <c>/oauth/token</c>).</summary>
     Task<IReadOnlySet<string>> ListActiveRedirectOriginsAsync(CancellationToken cancellationToken);
@@ -32,16 +35,20 @@ public sealed record ClientSummary(
     ClientType Type,
     string DisplayName,
     IReadOnlyList<string> RedirectUris,
+    IReadOnlyList<string> PostLogoutRedirectUris,
     IReadOnlyList<string> GrantTypes,
-    IReadOnlyList<string> AllowedScopes)
+    IReadOnlyList<string> AllowedScopes,
+    bool IsActive)
 {
     public static ClientSummary From(Client client) => new(
         client.ClientId,
         client.Type,
         client.DisplayName,
         client.RedirectUris.Select(u => u.OriginalString).ToList(),
+        client.PostLogoutRedirectUris.Select(u => u.OriginalString).ToList(),
         client.GrantTypes.Order(StringComparer.Ordinal).ToList(),
-        client.AllowedScopes.Order(StringComparer.Ordinal).ToList());
+        client.AllowedScopes.Order(StringComparer.Ordinal).ToList(),
+        client.IsActive);
 }
 
 /// <summary>Cadastra um app (IDP-5). Os escopos permitidos precisam existir: de identidade ou de algum recurso.</summary>
@@ -64,10 +71,10 @@ public sealed class RegisterClientHandler(IClientRegistry clients, ScopeResolver
         }
 
         var client = created.Value;
-        var scopes = await scopeResolver.ResolveAsync(client.AllowedScopes, allowedScopes: null, cancellationToken);
-        if (scopes.IsFailure)
+        var scopeError = await ClientScopes.ValidateAsync(scopeResolver, client, cancellationToken);
+        if (scopeError is not null)
         {
-            return Result.Failure<ClientSummary>(Error.Validation("client.unknown_scope", scopes.Error.Description));
+            return Result.Failure<ClientSummary>(scopeError);
         }
 
         if (await clients.ExistsAsync(client.ClientId, cancellationToken))
@@ -76,7 +83,77 @@ public sealed class RegisterClientHandler(IClientRegistry clients, ScopeResolver
                 "client.already_exists", $"Ja existe um cliente '{client.ClientId}'."));
         }
 
-        await clients.CreateAsync(client, command.Secret, cancellationToken);
+        await clients.SaveAsync(client, command.Secret, cancellationToken);
         return ClientSummary.From(client);
     }
+}
+
+public sealed record UpdateClientCommand(
+    string ClientId,
+    string? DisplayName,
+    IReadOnlyList<string> RedirectUris,
+    IReadOnlyList<string> PostLogoutRedirectUris,
+    IReadOnlyList<string> GrantTypes,
+    IReadOnlyList<string> AllowedScopes,
+    string? NewSecret);
+
+/// <summary>Altera um app (IDP-8). Vale na proxima autorizacao, sem reiniciar o provedor.</summary>
+public sealed class UpdateClientHandler(IClientRegistry clients, ScopeResolver scopeResolver)
+{
+    public async Task<Result<ClientSummary>> HandleAsync(UpdateClientCommand command, CancellationToken cancellationToken)
+    {
+        var current = await clients.FindAsync(command.ClientId, cancellationToken);
+        if (current is null)
+        {
+            return Result.Failure<ClientSummary>(ClientErrors.NotFound(command.ClientId));
+        }
+
+        var updated = current.Update(
+            command.DisplayName, command.RedirectUris, command.PostLogoutRedirectUris,
+            command.GrantTypes, command.AllowedScopes, command.NewSecret);
+        if (updated.IsFailure)
+        {
+            return Result.Failure<ClientSummary>(updated.Error);
+        }
+
+        var scopeError = await ClientScopes.ValidateAsync(scopeResolver, updated.Value, cancellationToken);
+        if (scopeError is not null)
+        {
+            return Result.Failure<ClientSummary>(scopeError);
+        }
+
+        await clients.SaveAsync(updated.Value, command.NewSecret, cancellationToken);
+        return ClientSummary.From(updated.Value);
+    }
+}
+
+/// <summary>Ativa ou desativa um app (IDP-8). Desativado, nao recebe codigo nem token e sai do CORS.</summary>
+public sealed class SetClientActiveHandler(IClientRegistry clients)
+{
+    public async Task<Result<ClientSummary>> HandleAsync(string clientId, bool isActive, CancellationToken cancellationToken)
+    {
+        var current = await clients.FindAsync(clientId, cancellationToken);
+        if (current is null)
+        {
+            return Result.Failure<ClientSummary>(ClientErrors.NotFound(clientId));
+        }
+
+        var changed = current.WithActive(isActive);
+        await clients.SaveAsync(changed, newSecret: null, cancellationToken);
+        return ClientSummary.From(changed);
+    }
+}
+
+internal static class ClientScopes
+{
+    public static async Task<Error?> ValidateAsync(ScopeResolver scopeResolver, Client client, CancellationToken cancellationToken)
+    {
+        var scopes = await scopeResolver.ResolveAsync(client.AllowedScopes, allowedScopes: null, cancellationToken);
+        return scopes.IsFailure ? Error.Validation("client.unknown_scope", scopes.Error.Description) : null;
+    }
+}
+
+public static class ClientErrors
+{
+    public static Error NotFound(string clientId) => Error.NotFound("client.not_found", $"Cliente '{clientId}' nao encontrado.");
 }
