@@ -24,6 +24,8 @@ public static class AuthServerSetup
     public const string AuthorizationEndpoint = "oauth/authorize";
     public const string TokenEndpoint = "oauth/token";
     public const string UserInfoEndpoint = "oauth/userinfo";
+    public const string RevocationEndpoint = "oauth/revoke";
+    public const string EndSessionEndpoint = "oauth/logout";
 
     public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
     public static readonly TimeSpan AuthorizationCodeLifetime = TimeSpan.FromMinutes(2);
@@ -55,7 +57,9 @@ public static class AuthServerSetup
             options
                 .SetAuthorizationEndpointUris(AuthorizationEndpoint)
                 .SetTokenEndpointUris(TokenEndpoint)
-                .SetUserInfoEndpointUris(UserInfoEndpoint);
+                .SetUserInfoEndpointUris(UserInfoEndpoint)
+                .SetRevocationEndpointUris(RevocationEndpoint)
+                .SetEndSessionEndpointUris(EndSessionEndpoint);
 
             options
                 .AllowAuthorizationCodeFlow()
@@ -104,7 +108,8 @@ public static class AuthServerSetup
             var aspNetCore = options.UseAspNetCore()
                 .EnableAuthorizationEndpointPassthrough()
                 .EnableTokenEndpointPassthrough()
-                .EnableUserInfoEndpointPassthrough();
+                .EnableUserInfoEndpointPassthrough()
+                .EnableEndSessionEndpointPassthrough();
             if (!server.RequireHttps)
             {
                 aspNetCore.DisableTransportSecurityRequirement();

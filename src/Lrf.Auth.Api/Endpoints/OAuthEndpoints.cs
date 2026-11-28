@@ -27,7 +27,20 @@ public static class OAuthEndpoints
         app.MapMethods("/" + AuthServerSetup.AuthorizationEndpoint, [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync);
         app.MapPost("/" + AuthServerSetup.TokenEndpoint, TokenAsync);
         app.MapMethods("/" + AuthServerSetup.UserInfoEndpoint, [HttpMethods.Get, HttpMethods.Post], UserInfoAsync);
+        app.MapMethods("/" + AuthServerSetup.EndSessionEndpoint, [HttpMethods.Get, HttpMethods.Post], EndSessionAsync);
         return app;
+    }
+
+    /// <summary>
+    /// Logout OIDC (IDP-7). O OpenIddict ja conferiu o <c>post_logout_redirect_uri</c> contra os cadastrados do
+    /// app; aqui a sessao do provedor fecha e o navegador volta para o app (ou para a tela do provedor, sem redirect).
+    /// </summary>
+    // SignOutAsync direto: com Results.SignOut o OpenIddict nao montava a resposta do end_session (200 vazio, sem
+    // redirect); chamando o handler dele aqui, ele redireciona para o post_logout_redirect_uri validado.
+    private static async Task EndSessionAsync(HttpContext http)
+    {
+        await http.SignOutAsync(SessionSetup.Scheme);
+        await http.SignOutAsync(OpenIddictScheme, new AuthenticationProperties { RedirectUri = "/" });
     }
 
     private static async Task<IResult> AuthorizeAsync(

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Cors.Infrastructure;
 namespace Lrf.Auth.Api.Setup;
 
 /// <summary>
-/// CORS do <c>/oauth/token</c> (IDP-5): aceita so as origens dos redirects dos clientes ativos, lidas do cadastro
+/// CORS do <c>/oauth/token</c>, <c>/oauth/revoke</c> e <c>/oauth/userinfo</c> (IDP-5, IDP-7): aceita so as origens dos redirects dos clientes ativos, lidas do cadastro
 /// a cada requisicao. Um app cadastrado (ou desativado) vale na hora, sem reiniciar o provedor.
 /// </summary>
 /// <remarks>
@@ -15,7 +15,7 @@ public static class ClientCorsSetup
 {
     public const string PolicyName = "oauth-clients";
 
-    private static readonly PathString[] Paths = ["/oauth/token"];
+    private static readonly PathString[] Paths = ["/oauth/token", "/oauth/revoke", "/oauth/userinfo"];
 
     public static IServiceCollection AddClientCors(this IServiceCollection services)
     {
@@ -41,7 +41,7 @@ public static class ClientCorsSetup
             var origins = await clients.ListActiveRedirectOriginsAsync(context.RequestAborted);
             return new CorsPolicyBuilder()
                 .WithOrigins([.. origins])
-                .WithMethods(HttpMethods.Post)
+                .WithMethods(HttpMethods.Get, HttpMethods.Post)
                 .WithHeaders("Content-Type", "Authorization")
                 .Build();
         }
