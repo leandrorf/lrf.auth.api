@@ -113,6 +113,12 @@ jobs:
           LRF_AUTH_TEST_MYSQL: server=localhost;port=3317;user=root;password=smoke;
         run: dotnet test tests/Lrf.Auth.IntegrationTests --configuration Release --filter Category=MySql
 
+      # IDP-10: contrato OIDC de caixa-preta contra o container (so HTTP, como um app).
+      - name: Contrato OIDC
+        env:
+          LRF_AUTH_CONTRACT_BASE_URL: http://localhost:5081
+        run: dotnet test tests/Lrf.Auth.ContractTests --configuration Release
+
       - name: Logs (em falha)
         if: failure()
         run: docker compose -f tests/smoke/docker-compose.yml logs --no-color auth

@@ -276,6 +276,8 @@ export LRF_AUTH_SIGNING_KEY_PEM="$(openssl genrsa 2048 2>/dev/null)"
 export LRF_AUTH_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 docker compose -f tests/smoke/docker-compose.yml up -d --build
 bash tests/smoke/check.sh        # discovery, JWKS, cadastro, login, sessão, bloqueio e logout
+# Contrato OIDC de caixa-preta (só HTTP, como um app); qualquer quebra aqui é versão major:
+LRF_AUTH_CONTRACT_BASE_URL=http://localhost:5081 dotnet test tests/Lrf.Auth.ContractTests
 # Repositórios contra o MySQL real do compose (porta 3317; troque com LRF_AUTH_SMOKE_DB_PORT):
 LRF_AUTH_TEST_MYSQL='server=localhost;port=3317;user=root;password=smoke;' \
   dotnet test tests/Lrf.Auth.IntegrationTests --filter Category=MySql
