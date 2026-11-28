@@ -23,6 +23,11 @@ public static class AuthServerSetup
 {
     public const string AuthorizationEndpoint = "oauth/authorize";
     public const string TokenEndpoint = "oauth/token";
+    public const string UserInfoEndpoint = "oauth/userinfo";
+
+    public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
+    public static readonly TimeSpan AuthorizationCodeLifetime = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(14);
 
     public static OpenIddictBuilder AddAuthServer(
         this OpenIddictBuilder builder,
@@ -49,7 +54,8 @@ public static class AuthServerSetup
             // (ADR-0015, decisao 9). Discovery e JWKS ficam nas rotas padrao do OIDC.
             options
                 .SetAuthorizationEndpointUris(AuthorizationEndpoint)
-                .SetTokenEndpointUris(TokenEndpoint);
+                .SetTokenEndpointUris(TokenEndpoint)
+                .SetUserInfoEndpointUris(UserInfoEndpoint);
 
             options
                 .AllowAuthorizationCodeFlow()
@@ -65,6 +71,14 @@ public static class AuthServerSetup
             // e conferida pelo ScopeResolver na emissao (IDP-6). A permissao de cada escopo por cliente (scp:)
             // continua sendo conferida pelo OpenIddict (IDP-5).
             options.DisableScopeValidation();
+
+            options
+                .SetAccessTokenLifetime(AccessTokenLifetime)
+                .SetAuthorizationCodeLifetime(AuthorizationCodeLifetime)
+                .SetRefreshTokenLifetime(RefreshTokenLifetime);
+
+            // Rotacao estrita (IDP-6): o refresh token usado deixa de valer na hora, sem janela de reuso.
+            options.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
 
             // As APIs validam o access token com JwtBearer + JWKS, entao ele sai assinado e nao cifrado.
             options.DisableAccessTokenEncryption();
@@ -87,7 +101,10 @@ public static class AuthServerSetup
                 options.AddEncryptionKey(keys.EncryptionKey);
             }
 
-            var aspNetCore = options.UseAspNetCore();
+            var aspNetCore = options.UseAspNetCore()
+                .EnableAuthorizationEndpointPassthrough()
+                .EnableTokenEndpointPassthrough()
+                .EnableUserInfoEndpointPassthrough();
             if (!server.RequireHttps)
             {
                 aspNetCore.DisableTransportSecurityRequirement();

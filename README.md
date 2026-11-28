@@ -7,9 +7,9 @@ As decisões de arquitetura estão na
 [ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
 e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
 
-> **Estado (IDP-5):** contas com login, sessão e bloqueio; recursos (APIs) e escopos; e clientes (apps) com
-> redirect, PKCE, escopos permitidos, segredo e CORS aplicados no protocolo. Ainda não emite tokens
-> (IDP-6). Cadastro de apps e de recursos pela API chega com a IDP-8.
+> **Estado (IDP-6):** emite tokens. Authorization Code + PKCE, refresh token com rotação, client credentials
+> e userinfo, sobre contas, recursos e clientes. Revogação e logout chegam com a IDP-7; cadastro de apps e
+> de recursos pela API, com a IDP-8.
 
 ## Stack
 
@@ -27,11 +27,36 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `/.well-known/jwks` | Chaves públicas de assinatura |
 | `/oauth/authorize` | Authorization Code + PKCE (só `S256`) |
 | `/oauth/token` | Code, refresh token e client credentials |
+| `/oauth/userinfo` | Dados da pessoa do access token (`sub`; `name` com `profile`; `email` com `email`) |
 | `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` |
 | `GET/POST /account/register` | Tela de cadastro; o POST cria a conta, abre a sessão e volta ao `returnUrl` |
 | `POST /account/logout` | Encerra a sessão do provedor |
 | `GET /account/me` | Dados da sessão atual (`sub`, `email`, `name`); 401 sem sessão |
 | `/health/live`, `/health/ready` | Vivacidade e prontidão (a prontidão checa o banco) |
+
+### Tokens
+
+- **Access token:** JWT assinado em RS256 (`typ: at+jwt`), não cifrado, válido por 1 hora. Leva:
+  - `sub`: o id da conta, ou o `client_id` no client credentials;
+  - `client_id`;
+  - `scope`: uma string única separada por espaço;
+  - `aud`: as audiências dos recursos dos escopos concedidos.
+
+  Nome e e-mail não vão no access token.
+- **`id_token`:** para o app (`aud` = `client_id`), com `nonce`. Leva `name` com o escopo `profile` e
+  `email` com o escopo `email`.
+- **Refresh token:** só com `offline_access`, válido por 14 dias. A rotação é estrita: cada uso devolve um
+  par novo e o refresh token usado deixa de valer na hora. Na renovação, as audiências e os dados da pessoa
+  são recalculados; conta apagada ou bloqueada dá `invalid_grant`.
+- **Código de autorização:** vale 2 minutos e só pode ser usado uma vez.
+- **Sessão:**
+  - sem sessão, o `/oauth/authorize` manda para a tela de login e volta ao mesmo pedido;
+  - com sessão, devolve o código direto, sem pedir login de novo;
+  - `prompt=none` sem sessão devolve `login_required` ao app;
+  - `prompt=login` pede o login de novo.
+- **Escopo inexistente:** dá `invalid_scope`.
+- **Issuer:** o OpenIddict normaliza o issuer com barra final (`http://localhost:5080/`). Quem valida o
+  `iss` deve usar o valor do discovery.
 
 ### Contas e sessão
 
