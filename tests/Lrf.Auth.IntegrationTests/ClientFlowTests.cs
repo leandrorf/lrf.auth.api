@@ -9,8 +9,7 @@ namespace Lrf.Auth.IntegrationTests;
 
 /// <summary>
 /// IDP-5: o que o cadastro do cliente impoe no protocolo, aplicado pelo OpenIddict (redirect cadastrado, PKCE,
-/// escopos permitidos, segredo em hash) e pelo CORS do token. Ate a IDP-6 os fluxos nao sao tratados: um pedido
-/// que passa em todas as validacoes para em "not handled".
+/// escopos permitidos, segredo em hash) e pelo CORS do token. Os fluxos completos estao em <see cref="OAuthFlowTests"/>.
 /// </summary>
 public sealed class ClientFlowTests : IAsyncLifetime
 {
@@ -42,12 +41,6 @@ public sealed class ClientFlowTests : IAsyncLifetime
         + $"&scope={Uri.EscapeDataString(scope)}"
         + (pkce ? $"&code_challenge={Challenge}&code_challenge_method=S256" : string.Empty);
 
-    private static async Task AssertPassedValidationAsync(HttpResponseMessage response)
-    {
-        // Passou em todas as validacoes do OpenIddict; a emissao do codigo/token e a IDP-6.
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Contains("was not handled", await response.Content.ReadAsStringAsync());
-    }
 
     private static async Task AssertRejectedAsync(HttpResponseMessage response, string error, string descriptionFragment)
     {
@@ -61,8 +54,14 @@ public sealed class ClientFlowTests : IAsyncLifetime
     // ---- Cliente publico (SPA) ----
 
     [Fact]
-    public async Task PublicClient_WithItsRedirect_Pkce_AndAllowedScopes_PassesValidation() =>
-        await AssertPassedValidationAsync(await _http.GetAsync(Authorize(scope: "openid profile offline_access expenses.read expenses.write")));
+    public async Task PublicClient_WithItsRedirect_Pkce_AndAllowedScopes_GoesToTheLogin()
+    {
+        // Passou em todas as validacoes; sem sessao, o provedor pede o login e depois volta a este pedido.
+        var response = await _http.GetAsync(Authorize(scope: "openid profile offline_access expenses.read expenses.write"));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith("/account/login?returnUrl=%2Foauth%2Fauthorize", OAuthBrowser.PathAndQuery(response.Headers.Location!));
+    }
 
     [Fact]
     public async Task PublicClient_WithAnotherRedirect_IsRejectedWithoutRedirecting() =>
@@ -101,8 +100,14 @@ public sealed class ClientFlowTests : IAsyncLifetime
         }));
 
     [Fact]
-    public async Task ConfidentialClient_WithTheRightSecret_PassesAuthentication() =>
-        await AssertPassedValidationAsync(await ClientCredentialsAsync(ClientSeed.ServiceSecret));
+    public async Task ConfidentialClient_WithTheRightSecret_GetsAToken()
+    {
+        var response = await ClientCredentialsAsync(ClientSeed.ServiceSecret);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("access_token").GetString()));
+    }
 
     [Fact]
     public async Task ConfidentialClient_WithAWrongSecret_IsInvalidClient()
