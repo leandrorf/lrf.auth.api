@@ -7,8 +7,9 @@ As decisões de arquitetura estão na
 [ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
 e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
 
-> **Estado (IDP-3):** cadastro, login com sessão por cookie e bloqueio por tentativas. Ainda não emite
-> tokens (IDP-4 a IDP-6). Cadastro de apps chega com a IDP-8.
+> **Estado (IDP-4):** cadastro, login com sessão por cookie, bloqueio por tentativas e o modelo de
+> recursos (APIs) e escopos. Ainda não emite tokens (IDP-5 e IDP-6). Cadastro de apps e de recursos pela
+> API chega com a IDP-8.
 
 ## Stack
 
@@ -51,6 +52,21 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   - Formulário: exige o token antiforgery da tela e só volta para caminhos locais, sem open redirect.
   - JSON: responde `200`/`201`, ou um problem com `code` (`auth.invalid_credentials`,
     `auth.locked_out`, `user.email_in_use`, `password.too_short`…).
+
+### Recursos e escopos
+
+- **Recurso:** cada API protegida é um recurso, com nome e audiência únicos (ex.: `expense-tracking-api`).
+  Sem audiência informada, ela é o próprio nome; também pode ser uma URI.
+- **Escopo:** pertence a **um** recurso só (ex.: `expenses.read`), e o nome é único entre todos os recursos.
+  Nomes usam letras minúsculas, números, `.`, `_`, `:` e `-`.
+- **Escopos de identidade:** `openid`, `profile`, `email` e `offline_access` falam da pessoa, não de uma
+  API. Não pertencem a recurso e não geram audiência.
+- **Pedido de token:**
+  - cada escopo pedido precisa existir e estar entre os permitidos ao cliente (IDP-5), senão o pedido
+    falha inteiro com `invalid_scope`;
+  - o `aud` traz as audiências dos recursos dos escopos concedidos (um app que pede escopos de duas APIs
+    recebe as duas);
+  - a claim `scope` é uma string única separada por espaço.
 
 ## Configuração
 
@@ -122,6 +138,9 @@ export LRF_AUTH_SIGNING_KEY_PEM="$(openssl genrsa 2048 2>/dev/null)"
 export LRF_AUTH_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 docker compose -f tests/smoke/docker-compose.yml up -d --build
 bash tests/smoke/check.sh        # discovery, JWKS, cadastro, login, sessão, bloqueio e logout
+# Repositórios contra o MySQL real do compose (porta 3317; troque com LRF_AUTH_SMOKE_DB_PORT):
+LRF_AUTH_TEST_MYSQL='server=localhost;port=3317;user=root;password=smoke;' \
+  dotnet test tests/Lrf.Auth.IntegrationTests --filter Category=MySql
 docker compose -f tests/smoke/docker-compose.yml down -v
 ```
 

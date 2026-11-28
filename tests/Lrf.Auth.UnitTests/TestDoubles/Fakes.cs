@@ -1,4 +1,6 @@
 using Lrf.Auth.Application.Abstractions;
+using Lrf.Auth.Application.Resources;
+using Lrf.Auth.Domain.Resources;
 using Lrf.Auth.Domain.Users;
 
 namespace Lrf.Auth.UnitTests.TestDoubles;
@@ -28,6 +30,52 @@ internal sealed class InMemoryUserRepository : IUserRepository
     public Task AddAsync(User user, CancellationToken cancellationToken)
     {
         Users.Add(user);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Repositorio e unidade de trabalho juntos, como o EF: as consultas so enxergam o que foi gravado
+/// (<see cref="SaveChangesAsync"/>), e <see cref="GetByNameAsync"/> devolve o objeto vivo, que o caso de uso
+/// altera e depois grava.
+/// </summary>
+internal sealed class InMemoryResourceStore : IResourceRepository, IUnitOfWork
+{
+    private readonly List<ApiResource> _pending = [];
+    private List<(ApiResource Resource, string[] Scopes)> _saved = [];
+
+    public int Saves { get; private set; }
+
+    public IReadOnlyList<ApiResource> SavedResources => _saved.Select(s => s.Resource).ToList();
+
+    public Task<ApiResource?> GetByNameAsync(string name, CancellationToken cancellationToken) =>
+        Task.FromResult(_saved.Select(s => s.Resource).FirstOrDefault(r => r.Name == name));
+
+    public Task<bool> ExistsByNameOrAudienceAsync(string name, string audience, CancellationToken cancellationToken) =>
+        Task.FromResult(_saved.Any(s => s.Resource.Name == name || s.Resource.Audience == audience));
+
+    public Task<IReadOnlyCollection<string>> FindTakenScopeNamesAsync(IReadOnlyCollection<string> scopeNames, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<string>>(_saved.SelectMany(s => s.Scopes).Where(scopeNames.Contains).ToList());
+
+    public Task<IReadOnlyList<ApiResource>> FindByScopeNamesAsync(IReadOnlyCollection<string> scopeNames, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ApiResource>>(_saved
+            .Where(s => s.Scopes.Any(scopeNames.Contains))
+            .Select(s => s.Resource)
+            .ToList());
+
+    public Task AddAsync(ApiResource resource, CancellationToken cancellationToken)
+    {
+        _pending.Add(resource);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        Saves++;
+        _saved = _saved.Select(s => s.Resource).Concat(_pending)
+            .Select(r => (r, r.Scopes.Select(s => s.Name).ToArray()))
+            .ToList();
+        _pending.Clear();
         return Task.CompletedTask;
     }
 }

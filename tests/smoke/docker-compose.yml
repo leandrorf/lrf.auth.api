@@ -16,6 +16,10 @@ services:
       MYSQL_DATABASE: lrf_auth
       MYSQL_USER: smoke
       MYSQL_PASSWORD: smoke
+    # Porta exposta para os testes de repositorio contra MySQL real (LRF_AUTH_TEST_MYSQL). 3317 para nao
+    # bater nos bancos do stack do expense.tracking (3307 a 3310).
+    ports:
+      - "${LRF_AUTH_SMOKE_DB_PORT:-3317}:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-usmoke", "-psmoke"]
       interval: 5s

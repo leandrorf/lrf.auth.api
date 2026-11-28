@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Lrf.Auth.UnitTests" />
+    <InternalsVisibleTo Include="Lrf.Auth.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

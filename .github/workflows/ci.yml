@@ -69,7 +69,8 @@ jobs:
         run: docker build --tag lrf-auth-api:ci .
 
   # IDP-2: o container sobe em Production contra MySQL real (migrations pelo provider da Oracle),
-  # com chaves geradas para o job, e publica discovery e JWKS.
+  # com chaves geradas para o job, e publica discovery e JWKS. IDP-4: os repositorios tambem rodam contra
+  # esse MySQL (consultas traduzidas para SQL e indices unicos, que o EF InMemory nao prova).
   smoke:
     name: container smoke
     runs-on: ubuntu-latest
@@ -101,6 +102,16 @@ jobs:
       # Discovery e JWKS; cadastro, login, sessao, bloqueio e logout contra o MySQL real.
       - name: Verificacoes
         run: bash tests/smoke/check.sh
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Repositorios contra MySQL real
+        env:
+          LRF_AUTH_TEST_MYSQL: server=localhost;port=3317;user=root;password=smoke;
+        run: dotnet test tests/Lrf.Auth.IntegrationTests --configuration Release --filter Category=MySql
 
       - name: Logs (em falha)
         if: failure()
