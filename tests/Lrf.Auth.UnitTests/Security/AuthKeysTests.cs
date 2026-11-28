@@ -80,6 +80,45 @@ public sealed class AuthKeysTests
     }
 
     [Fact]
+    public void Rotation_LoadsThePreviousKeys()
+    {
+        var options = new AuthKeyOptions
+        {
+            SigningKeyPem = NewPem(),
+            EncryptionKey = ValidEncryptionKey,
+            PreviousSigningKeyPem = NewPem(),
+            PreviousSigningKeyId = "old",
+            PreviousEncryptionKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        };
+
+        var keys = AuthKeys.Load(options, allowEphemeral: false);
+
+        Assert.Equal("old", keys.PreviousSigningKey!.KeyId);
+        Assert.NotNull(keys.PreviousEncryptionKey);
+    }
+
+    [Fact]
+    public void Rotation_RejectsAPreviousKeyWithTheSameKid()
+    {
+        var pem = NewPem();
+        var options = new AuthKeyOptions { SigningKeyPem = pem, EncryptionKey = ValidEncryptionKey, PreviousSigningKeyPem = pem };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => AuthKeys.Load(options, allowEphemeral: false));
+
+        Assert.Contains("mesmo kid", ex.Message);
+    }
+
+    [Fact]
+    public void Rotation_RejectsAPreviousKeyWithoutACurrentOne()
+    {
+        var options = new AuthKeyOptions { PreviousSigningKeyPem = NewPem() };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => AuthKeys.Load(options, allowEphemeral: true));
+
+        Assert.Contains("Keys:PreviousSigningKeyPem", ex.Message);
+    }
+
+    [Fact]
     public void SigningKeyShorterThan2048Bits_IsRejected()
     {
         var options = new AuthKeyOptions { SigningKeyPem = NewPem(1024) };

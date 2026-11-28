@@ -148,6 +148,24 @@ openssl genrsa 2048            # Keys__SigningKeyPem
 openssl rand -base64 32        # Keys__EncryptionKey
 ```
 
+### Rotação das chaves
+
+A chave atual assina e cifra. As anteriores só validam e abrem: o JWKS publica a atual e a anterior, e
+quem estava conectado continua conectado. Para trocar a chave:
+
+1. Gere as chaves novas.
+2. Mova as atuais para `Keys__PreviousSigningKeyPem` / `Keys__PreviousSigningKeyId` e
+   `Keys__PreviousEncryptionKey`, e ponha as novas em `Keys__SigningKeyPem` / `Keys__SigningKeyId` e
+   `Keys__EncryptionKey`.
+3. Reinicie. Tokens novos saem com o `kid` novo, e os emitidos antes continuam valendo, inclusive os
+   refresh tokens.
+4. Depois que o refresh token mais longo emitido com as chaves antigas vencer (14 dias), remova as
+   variáveis `Previous*` e reinicie.
+
+Sem as chaves anteriores, a troca derruba todo mundo: access tokens antigos deixam de validar e refresh
+tokens antigos dão `invalid_grant`. Use `kid` explícito (ex.: `2026-11`) para ficar fácil saber qual chave
+assinou um token.
+
 ## Rodar com Docker
 
 As imagens são publicadas em `ghcr.io/leandrorf/lrf.auth.api:<versão>` a cada tag `vX.Y.Z`. Não há tag
