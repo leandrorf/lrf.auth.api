@@ -7,9 +7,9 @@ As decisões de arquitetura estão na
 [ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
 e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
 
-> **Estado (IDP-4):** cadastro, login com sessão por cookie, bloqueio por tentativas e o modelo de
-> recursos (APIs) e escopos. Ainda não emite tokens (IDP-5 e IDP-6). Cadastro de apps e de recursos pela
-> API chega com a IDP-8.
+> **Estado (IDP-5):** contas com login, sessão e bloqueio; recursos (APIs) e escopos; e clientes (apps) com
+> redirect, PKCE, escopos permitidos, segredo e CORS aplicados no protocolo. Ainda não emite tokens
+> (IDP-6). Cadastro de apps e de recursos pela API chega com a IDP-8.
 
 ## Stack
 
@@ -67,6 +67,23 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   - o `aud` traz as audiências dos recursos dos escopos concedidos (um app que pede escopos de duas APIs
     recebe as duas);
   - a claim `scope` é uma string única separada por espaço.
+
+### Clientes (apps)
+
+Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cadastro no protocolo:
+
+| Tipo | Para quê | Grants | Regras |
+|---|---|---|---|
+| Público | SPA, app nativo | `authorization_code` (+ `refresh_token`) | Sem segredo; PKCE `S256` obrigatório. |
+| Confidencial | Servidor | `client_credentials` e/ou `authorization_code` (+ `refresh_token`) | Segredo com 32 caracteres ou mais, guardado em hash. |
+
+- **Redirects:** só os cadastrados são aceitos. Um redirect diferente é recusado sem redirecionar.
+  Os redirects precisam ser URIs absolutas em `https`, sem fragmento; `http` só vale para `localhost`,
+  `127.0.0.1` e `[::1]`.
+- **Escopos:** cada escopo permitido precisa existir, como escopo de identidade ou de algum recurso. Um
+  pedido com escopo fora da lista do cliente é recusado.
+- **CORS do `/oauth/token`:** aceita só as origens dos redirects dos clientes ativos, lidas do cadastro a
+  cada requisição. Um app novo vale na hora.
 
 ## Configuração
 

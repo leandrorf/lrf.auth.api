@@ -61,6 +61,11 @@ public static class AuthServerSetup
             options.Configure(server => server.CodeChallengeMethods.Remove(
                 OpenIddict.Abstractions.OpenIddictConstants.CodeChallengeMethods.Plain));
 
+            // Os escopos ficam nas tabelas proprias de recursos (IDP-4), nao no store do OpenIddict: a existencia
+            // e conferida pelo ScopeResolver na emissao (IDP-6). A permissao de cada escopo por cliente (scp:)
+            // continua sendo conferida pelo OpenIddict (IDP-5).
+            options.DisableScopeValidation();
+
             // As APIs validam o access token com JwtBearer + JWKS, entao ele sai assinado e nao cifrado.
             options.DisableAccessTokenEncryption();
 

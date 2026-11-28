@@ -1,5 +1,7 @@
 using Lrf.Auth.Application.Abstractions;
 using Lrf.Auth.Application.Authentication;
+using Lrf.Auth.Application.Clients;
+using Lrf.Auth.Infrastructure.Clients;
 using Lrf.Auth.Application.Resources;
 using Lrf.Auth.Application.Users;
 using Lrf.Auth.Infrastructure.Persistence;
@@ -38,6 +40,9 @@ public static class DependencyInjection
         services.AddScoped<CreateResourceHandler>();
         services.AddScoped<AddScopeHandler>();
         services.AddScoped<ScopeResolver>();
+
+        services.AddScoped<IClientRegistry, OpenIddictClientRegistry>();
+        services.AddScoped<RegisterClientHandler>();
 
         return services.AddOpenIddict()
             .AddCore(options => options
