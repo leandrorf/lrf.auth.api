@@ -184,6 +184,21 @@ public sealed class OAuthFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReusingAnOldRefreshToken_AlsoRevokesTheNewOne()
+    {
+        // Deteccao de reuso: um refresh token ja trocado voltando e sinal de roubo; a cadeia inteira cai.
+        var browser = NewBrowser();
+        var tokens = await browser.SignInAndGetTokensAsync(SpaScopes);
+        var first = tokens.GetProperty("refresh_token").GetString()!;
+        var second = (await (await browser.RefreshAsync(first)).Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("refresh_token").GetString()!;
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.RefreshAsync(first)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.RefreshAsync(second)).StatusCode);
+    }
+
+    [Fact]
     public async Task WithoutOfflineAccess_ThereIsNoRefreshToken()
     {
         var tokens = await NewBrowser().SignInAndGetTokensAsync("openid expenses.read");

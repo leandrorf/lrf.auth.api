@@ -110,7 +110,7 @@ jobs:
 
       - name: Repositorios contra MySQL real
         env:
-          LRF_AUTH_TEST_MYSQL: server=localhost;port=3317;user=root;password=smoke;
+          LRF_AUTH_TEST_MYSQL: server=localhost;port=3317;user=root;password=smoke;SslMode=Disabled;AllowPublicKeyRetrieval=true;
         run: dotnet test tests/Lrf.Auth.IntegrationTests --configuration Release --filter Category=MySql
 
       # IDP-10: contrato OIDC de caixa-preta contra o container (so HTTP, como um app).

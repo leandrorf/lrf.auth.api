@@ -9,6 +9,7 @@ namespace Lrf.Auth.IntegrationTests.MySql;
 
 /// <summary>Clientes gravados como aplicacoes do OpenIddict no MySQL real (chaves Guid, JSON de permissoes e redirects).</summary>
 [Trait("Category", "MySql")]
+[Collection(MySqlCollection.Name)]
 public sealed class MySqlClientRegistryTests(MySqlDatabase database) : IClassFixture<MySqlDatabase>
 {
     private readonly string _id = Guid.NewGuid().ToString("N")[..8];

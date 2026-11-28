@@ -9,6 +9,7 @@ namespace Lrf.Auth.IntegrationTests.MySql;
 /// pelo provider da Oracle, e a rotacao do refresh token valendo no banco.
 /// </summary>
 [Trait("Category", "MySql")]
+[Collection(MySqlCollection.Name)]
 public sealed class MySqlOAuthFlowTests(MySqlDatabase database) : IClassFixture<MySqlDatabase>
 {
     [MySqlFact]
@@ -25,7 +26,10 @@ public sealed class MySqlOAuthFlowTests(MySqlDatabase database) : IClassFixture<
         var oldRefresh = tokens.GetProperty("refresh_token").GetString()!;
         var refreshed = await browser.RefreshAsync(oldRefresh);
         Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        var newRefresh = (await refreshed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refresh_token").GetString()!;
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.RefreshAsync(oldRefresh)).StatusCode);
+        // Deteccao de reuso no MySQL: a revogacao da cadeia nao pode cair no UPDATE ... FROM.
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.RefreshAsync(newRefresh)).StatusCode);
 
         var service = await browser.Http.PostAsync("/oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
