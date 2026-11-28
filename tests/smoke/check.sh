@@ -46,6 +46,32 @@ done
 [ "$(json_post -d "{\"email\":\"$email\",\"password\":\"Correct-horse-1\"}" "$BASE/account/login")" = 403 ] || fail "bloqueio"
 ok "bloqueio depois de 5 senhas erradas"
 
+# Recuperacao de senha por e-mail (IDP-14), pelo SMTP real (Mailpit), na conta que acabou de ser bloqueada.
+MAILPIT="${MAILPIT:-http://localhost:8026}"
+RESET="$(mktemp)"
+form="$(curl -s -c "$RESET" -b "$RESET" "$BASE/account/forgot-password")"
+antiforgery="$(sed -nE 's/.*name="__RequestVerificationToken" value="([^"]+)".*/\1/p' <<<"$form")"
+curl -s -o /dev/null -c "$RESET" -b "$RESET" -X POST "$BASE/account/forgot-password" \
+  --data-urlencode "email=$email" --data-urlencode "__RequestVerificationToken=$antiforgery"
+reset_path=""
+for _ in $(seq 1 20); do
+  id="$(curl -s "$MAILPIT/api/v1/search?query=to:$email" | sed -nE 's/.*"ID":"([^"]+)".*/\1/p' | head -1)"
+  if [ -n "$id" ]; then
+    reset_path="$(curl -s "$MAILPIT/api/v1/message/$id" | grep -o '/account/reset-password?token=[A-Za-z0-9_%-]*' | head -1)"
+    [ -n "$reset_path" ] && break
+  fi
+  sleep 1
+done
+[ -n "$reset_path" ] || fail "e-mail de recuperacao nao chegou no Mailpit"
+page="$(curl -s -c "$RESET" -b "$RESET" "$BASE$reset_path")"
+antiforgery="$(sed -nE 's/.*name="__RequestVerificationToken" value="([^"]+)".*/\1/p' <<<"$page")"
+token="$(sed -nE 's/.*name="token" value="([^"]+)".*/\1/p' <<<"$page")"
+[ "$(status -c "$RESET" -b "$RESET" -X POST "$BASE/account/reset-password" --data-urlencode "token=$token" \
+  --data-urlencode "password=Reset-horse-2" --data-urlencode "__RequestVerificationToken=$antiforgery")" = 200 ] || fail "redefinir senha"
+rm -f "$RESET"
+[ "$(json_post -c "$JAR" -d "{\"email\":\"$email\",\"password\":\"Reset-horse-2\"}" "$BASE/account/login")" = 200 ] || fail "login com a senha nova (e fim do bloqueio)"
+ok "recuperacao de senha por e-mail (e fim do bloqueio)"
+
 [ "$(status -X POST -b "$JAR" -c "$JAR" "$BASE/account/logout")" = 204 ] || fail "logout"
 [ "$(status -b "$JAR" "$BASE/account/me")" = 401 ] || fail "sessao encerrada"
 ok "logout"

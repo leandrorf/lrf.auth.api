@@ -22,6 +22,9 @@ public sealed class RateLimitOptions
     public RateLimitRule Register { get; set; } = new() { PermitLimit = 10 };
 
     public RateLimitRule Token { get; set; } = new() { PermitLimit = 120 };
+
+    /// <summary>IDP-14: pedidos de link de recuperacao (cada um pode mandar um e-mail).</summary>
+    public RateLimitRule PasswordReset { get; set; } = new() { PermitLimit = 5 };
 }
 
 /// <summary>
@@ -90,6 +93,11 @@ public static class RateLimitSetup
         if (request.Path.Equals("/account/login", StringComparison.OrdinalIgnoreCase))
         {
             return ("login", options.Login);
+        }
+
+        if (request.Path.Equals("/account/forgot-password", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("password-reset", options.PasswordReset);
         }
 
         return request.Path.Equals("/account/register", StringComparison.OrdinalIgnoreCase)

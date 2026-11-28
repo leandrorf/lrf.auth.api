@@ -33,6 +33,8 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` |
 | `GET/POST /account/register` | Tela de cadastro; o POST cria a conta, abre a sessão e volta ao `returnUrl` |
 | `POST /account/logout` | Encerra a sessão do provedor |
+| `GET/POST /account/forgot-password` | "Esqueci a senha": manda por e-mail um link de redefinição, se a conta existir |
+| `GET/POST /account/reset-password?token=` | Escolhe a senha nova pelo link do e-mail |
 | `GET /account/me` | Dados da sessão atual (`sub`, `email`, `name`); 401 sem sessão |
 | `/health/live`, `/health/ready` | Vivacidade e prontidão (a prontidão checa o banco) |
 
@@ -72,6 +74,11 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   sobrevive a um restart.
 - **Bloqueio:** a 5ª senha errada seguida bloqueia a conta por 15 minutos, mesmo para a senha certa.
   Tentativas durante o bloqueio não o estendem.
+- **Recuperação de senha:**
+  - "Esqueci a senha" manda por e-mail um link que vale 30 minutos e funciona uma vez.
+  - O link é cifrado pelo Data Protection e leva uma impressão da senha atual. Trocou a senha, todos os
+    links já enviados deixam de valer, e a conta sai do bloqueio por tentativas.
+  - A resposta é a mesma exista ou não a conta.
 - **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
   parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
   de requisições da IDP-12 reduz esse risco.
@@ -132,7 +139,10 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `Session__LifetimeHours` | não (`8`) | Validade da sessão sem uso, em horas. |
 | `RateLimiting__Login__PermitLimit` | não (`30`) | `POST /account/login` por IP por janela (`RateLimiting__Login__WindowSeconds`, padrão 60). |
 | `RateLimiting__Register__PermitLimit` | não (`10`) | `POST /account/register` por IP por janela. |
-| `RateLimiting__Token__PermitLimit` | não (`120`) | `POST /oauth/token` por IP por janela. `0` desliga qualquer um dos três. |
+| `RateLimiting__Token__PermitLimit` | não (`120`) | `POST /oauth/token` por IP por janela. |
+| `RateLimiting__PasswordReset__PermitLimit` | não (`5`) | `POST /account/forgot-password` por IP por janela. `0` desliga qualquer um dos limites. |
+| `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. |
+| `Smtp__Port`, `Smtp__From`, `Smtp__User`, `Smtp__Password`, `Smtp__UseTls` | não | Porta (`25`), remetente, credenciais e STARTTLS (`false`). |
 
 Estourado o limite, a resposta é `429` com `Retry-After`. Ele complementa o bloqueio por conta: o bloqueio
 protege uma conta de força bruta, e o limite deixa caro varrer muitas contas a partir do mesmo IP. O IP é

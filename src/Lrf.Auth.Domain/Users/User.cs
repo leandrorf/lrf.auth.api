@@ -86,6 +86,17 @@ public sealed class User
         UpdatedAtUtc = nowUtc;
     }
 
+    /// <summary>
+    /// Senha nova (IDP-14, recuperacao por e-mail). Quem provou ser dono do e-mail sai do bloqueio por tentativas.
+    /// </summary>
+    public void ResetPassword(PasswordHash newHash, DateTimeOffset nowUtc)
+    {
+        PasswordHash = newHash;
+        FailedLoginCount = 0;
+        LockoutEndUtc = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
     /// <summary>Troca o hash quando o algoritmo ou os parametros ficaram mais fortes (mesma senha).</summary>
     public void UpgradePasswordHash(PasswordHash newHash, DateTimeOffset nowUtc)
     {

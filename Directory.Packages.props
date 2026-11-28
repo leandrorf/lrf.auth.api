@@ -33,6 +33,8 @@
     <!-- So o PasswordHasher (PBKDF2), sem UserManager nem tabelas do Identity (ADR-0015, decisao 2). -->
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <!-- E-mail (MIT), o mesmo do reporting do expense.tracking. -->
+    <PackageVersion Include="MailKit" Version="4.18.2" />
   </ItemGroup>
 
   <ItemGroup Label="Observabilidade (OpenTelemetry, Apache-2.0)">

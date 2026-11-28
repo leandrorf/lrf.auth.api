@@ -36,6 +36,22 @@ public static class DependencyInjection
         services.AddScoped<RegisterUserHandler>();
         services.AddScoped<AuthenticateUserHandler>();
 
+        // IDP-14: recuperacao de senha por e-mail.
+        var smtp = configuration.GetSection(Mail.SmtpOptions.SectionName).Get<Mail.SmtpOptions>() ?? new Mail.SmtpOptions();
+        if (string.IsNullOrWhiteSpace(smtp.Host))
+        {
+            services.AddSingleton<IEmailSender, Mail.DisabledEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton(smtp);
+            services.AddSingleton<IEmailSender, Mail.SmtpEmailSender>();
+        }
+
+        services.AddScoped<IPasswordResetTokens, DataProtectionPasswordResetTokens>();
+        services.AddScoped<RequestPasswordResetHandler>();
+        services.AddScoped<ResetPasswordHandler>();
+
         services.AddScoped<IResourceRepository, ResourceRepository>();
         services.AddScoped<CreateResourceHandler>();
         services.AddScoped<AddScopeHandler>();
