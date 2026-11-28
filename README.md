@@ -7,8 +7,8 @@ As decisões de arquitetura estão na
 [ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
 e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
 
-> **Estado (IDP-2):** esqueleto. O servidor sobe com banco, chaves, discovery e JWKS, mas ainda não
-> trata login nem emite tokens (IDP-3 a IDP-6). Cadastro de apps chega com a IDP-8.
+> **Estado (IDP-3):** cadastro, login com sessão por cookie e bloqueio por tentativas. Ainda não emite
+> tokens (IDP-4 a IDP-6). Cadastro de apps chega com a IDP-8.
 
 ## Stack
 
@@ -26,7 +26,31 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `/.well-known/jwks` | Chaves públicas de assinatura |
 | `/oauth/authorize` | Authorization Code + PKCE (só `S256`) |
 | `/oauth/token` | Code, refresh token e client credentials |
+| `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` |
+| `GET/POST /account/register` | Tela de cadastro; o POST cria a conta, abre a sessão e volta ao `returnUrl` |
+| `POST /account/logout` | Encerra a sessão do provedor |
+| `GET /account/me` | Dados da sessão atual (`sub`, `email`, `name`); 401 sem sessão |
 | `/health/live`, `/health/ready` | Vivacidade e prontidão (a prontidão checa o banco) |
+
+### Contas e sessão
+
+- **Uma conta vale para todos os apps.** O `sub` é um GUID estável e o e-mail é único, sem diferença
+  entre maiúsculas e minúsculas.
+- **Senhas:** de 8 a 128 caracteres, guardadas com o `PasswordHasher` do ASP.NET Core Identity (PBKDF2).
+  Quando a Microsoft sobe os parâmetros do hash, o próximo login refaz o hash da conta.
+- **Sessão:** cookie `lrf.auth.session` (HttpOnly, SameSite=Lax), que serve a qualquer app mandado ao
+  provedor. Ele vale 8 horas sem uso e se renova a cada requisição.
+- **Data Protection:** as chaves que cifram a sessão e o antiforgery ficam no banco, então a sessão
+  sobrevive a um restart.
+- **Bloqueio:** a 5ª senha errada seguida bloqueia a conta por 15 minutos, mesmo para a senha certa.
+  Tentativas durante o bloqueio não o estendem.
+- **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
+  parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
+  de requisições da IDP-12 reduz esse risco.
+- **Formatos dos POSTs:**
+  - Formulário: exige o token antiforgery da tela e só volta para caminhos locais, sem open redirect.
+  - JSON: responde `200`/`201`, ou um problem com `code` (`auth.invalid_credentials`,
+    `auth.locked_out`, `user.email_in_use`, `password.too_short`…).
 
 ## Configuração
 
@@ -38,6 +62,7 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `Keys__SigningKeyPem` | fora de Development | Chave RSA privada (2048 bits ou mais) em PEM, que assina os tokens. |
 | `Keys__SigningKeyId` | não | `kid` da chave. Vazio: derivado da chave pública. |
 | `Keys__EncryptionKey` | fora de Development | 32 bytes em base64, que cifram códigos de autorização e refresh tokens. |
+| `Session__LifetimeHours` | não (`8`) | Validade da sessão sem uso, em horas. |
 
 Fora de `Development` o container **não sobe** sem as duas chaves: uma chave gerada a cada subida
 invalidaria todos os tokens emitidos antes. Em `Development` são usadas chaves temporárias.
@@ -96,7 +121,7 @@ Teste do container real com MySQL (o mesmo do job `container smoke` do CI), no G
 export LRF_AUTH_SIGNING_KEY_PEM="$(openssl genrsa 2048 2>/dev/null)"
 export LRF_AUTH_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 docker compose -f tests/smoke/docker-compose.yml up -d --build
-curl http://localhost:5081/.well-known/openid-configuration
+bash tests/smoke/check.sh        # discovery, JWKS, cadastro, login, sessão, bloqueio e logout
 docker compose -f tests/smoke/docker-compose.yml down -v
 ```
 
