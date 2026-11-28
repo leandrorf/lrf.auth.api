@@ -1,6 +1,6 @@
 # Build a partir da raiz deste repositorio (context: .), que tem os arquivos de build
 # compartilhados (Directory.Build.props / Directory.Packages.props / NuGet.config).
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Arquivos de build compartilhados (central package management + feeds).
