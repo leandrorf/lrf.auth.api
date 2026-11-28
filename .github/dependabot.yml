@@ -35,3 +35,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # As imagens dotnet/sdk e dotnet/aspnet seguem o TargetFramework (net10.0): a imagem do .NET 11 nao
+    # roda o app (o container smoke falhou no #2). A troca de major vem junto com a migracao do .NET.
+    ignore:
+      - dependency-name: "dotnet/sdk"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
