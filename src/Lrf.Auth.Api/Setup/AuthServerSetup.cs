@@ -87,6 +87,8 @@ public static class AuthServerSetup
             // As APIs validam o access token com JwtBearer + JWKS, entao ele sai assinado e nao cifrado.
             options.DisableAccessTokenEncryption();
 
+            // A primeira chave registrada assina/cifra; as seguintes so validam/abrem (rotacao, IDP-13). O JWKS
+            // publica todas as de assinatura.
             if (keys.SigningKey is null)
             {
                 options.AddEphemeralSigningKey();
@@ -94,6 +96,10 @@ public static class AuthServerSetup
             else
             {
                 options.AddSigningKey(keys.SigningKey);
+                if (keys.PreviousSigningKey is not null)
+                {
+                    options.AddSigningKey(keys.PreviousSigningKey);
+                }
             }
 
             if (keys.EncryptionKey is null)
@@ -103,6 +109,10 @@ public static class AuthServerSetup
             else
             {
                 options.AddEncryptionKey(keys.EncryptionKey);
+                if (keys.PreviousEncryptionKey is not null)
+                {
+                    options.AddEncryptionKey(keys.PreviousEncryptionKey);
+                }
             }
 
             var aspNetCore = options.UseAspNetCore()

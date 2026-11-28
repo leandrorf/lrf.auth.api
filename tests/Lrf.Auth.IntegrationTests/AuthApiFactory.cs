@@ -16,18 +16,28 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
 {
     public const string Issuer = "http://localhost:5080";
 
+    // Raiz unica dos bancos InMemory: dois factories com o mesmo nome de banco enxergam os mesmos dados
+    // (simula reiniciar o provedor sobre o mesmo banco, por exemplo com outras chaves).
+    private static readonly Microsoft.EntityFrameworkCore.Storage.InMemoryDatabaseRoot DatabaseRoot = new();
+
     private readonly string? _mySqlConnectionString;
+    private readonly string _databaseName;
 
     public AuthApiFactory()
         : this(Environments.Development, [])
     {
     }
 
-    internal AuthApiFactory(string environment, Dictionary<string, string?> settings, string? mySqlConnectionString = null)
+    internal AuthApiFactory(
+        string environment,
+        Dictionary<string, string?> settings,
+        string? mySqlConnectionString = null,
+        string? databaseName = null)
     {
         Environment = environment;
         Settings = settings;
         _mySqlConnectionString = mySqlConnectionString;
+        _databaseName = databaseName ?? $"auth-tests-{Guid.NewGuid():N}";
     }
 
     public static AuthApiFactory ForMySql(string connectionString) =>
@@ -57,7 +67,7 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
             return;
         }
 
-        var databaseName = $"auth-tests-{Guid.NewGuid():N}";
+        var databaseName = _databaseName;
         builder.ConfigureServices(services =>
         {
             var descriptorsToRemove = services
@@ -75,7 +85,7 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
                 services.Remove(descriptor);
             }
 
-            services.AddDbContext<AuthDbContext>(options => options.UseInMemoryDatabase(databaseName));
+            services.AddDbContext<AuthDbContext>(options => options.UseInMemoryDatabase(databaseName, DatabaseRoot));
         });
     }
 }
