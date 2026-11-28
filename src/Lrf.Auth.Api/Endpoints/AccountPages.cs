@@ -5,7 +5,7 @@ namespace Lrf.Auth.Api.Endpoints;
 /// <summary>
 /// Telas de login e de cadastro hospedadas pelo provedor. Os ids dos campos (<c>email</c>, <c>password</c>)
 /// e o botao <c>type=submit</c> sao os mesmos do expense-identity, que o Cypress do expense.tracking usa.
-/// A marca do app que pediu o acesso entra na IDP-9.
+/// Quando o pedido vem de um app (IDP-9), as telas mostram "Entrar em" seguido do nome dele, com a logo e a cor.
 /// </summary>
 public static class AccountPages
 {
@@ -20,9 +20,9 @@ public static class AccountPages
             ? returnUrl
             : "/";
 
-    public static string Login(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null) =>
-        Layout("Entrar", $"""
-            <h1>Entrar</h1>
+    public static string Login(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, AppBranding? app = null) =>
+        Layout(Heading("Entrar", app), app, $"""
+            {Header("Entrar", app)}
             {ErrorBlock(error)}
             <form method="post" action="/account/login">
               {Hidden(antiforgeryField, antiforgeryToken)}
@@ -36,9 +36,9 @@ public static class AccountPages
             <p class="alt">Não tem conta? <a href="/account/register?returnUrl={Uri.EscapeDataString(returnUrl)}">Criar conta</a></p>
             """);
 
-    public static string Register(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, string? displayName = null) =>
-        Layout("Criar conta", $"""
-            <h1>Criar conta</h1>
+    public static string Register(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, string? displayName = null, AppBranding? app = null) =>
+        Layout(Heading("Criar conta", app), app, $"""
+            {Header("Criar conta", app)}
             {ErrorBlock(error)}
             <form method="post" action="/account/register">
               {Hidden(antiforgeryField, antiforgeryToken)}
@@ -55,10 +55,45 @@ public static class AccountPages
             """);
 
     public static string SignedIn(string displayName, string email) =>
-        Layout("Conectado", $"""
+        Layout("Conectado", null, $"""
             <h1>Conectado</h1>
             <p>Você está conectado como <strong>{Encode(displayName)}</strong> ({Encode(email)}).</p>
             """);
+
+    private static string Heading(string action, AppBranding? app) => app is null ? action : $"{action} em {app.Name}";
+
+    private static string Header(string action, AppBranding? app)
+    {
+        if (app is null)
+        {
+            return $"<h1>{Encode(action)}</h1>";
+        }
+
+        // alt vazio: a logo e decorativa, o nome do app ja esta no titulo.
+        var logo = app.LogoUri is null
+            ? string.Empty
+            : $"""<img class="logo" src="{Encode(app.LogoUri.AbsoluteUri)}" alt="" width="48" height="48" />""";
+        return $"""{logo}<h1>{Encode(action)} em <span class="app">{Encode(app.Name)}</span></h1>""";
+    }
+
+    /// <summary>Texto do botao na cor do app: escuro ou branco, o que tiver mais contraste (WCAG).</summary>
+    public static string ContrastText(string hexColor)
+    {
+        static double Channel(int value)
+        {
+            var c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        var r = Convert.ToInt32(hexColor.Substring(1, 2), 16);
+        var g = Convert.ToInt32(hexColor.Substring(3, 2), 16);
+        var b = Convert.ToInt32(hexColor.Substring(5, 2), 16);
+        var luminance = 0.2126 * Channel(r) + 0.7152 * Channel(g) + 0.0722 * Channel(b);
+        const double darkLuminance = 0.0080; // #0f172a
+        var contrastWithDark = (luminance + 0.05) / (darkLuminance + 0.05);
+        var contrastWithWhite = 1.05 / (luminance + 0.05);
+        return contrastWithDark >= contrastWithWhite ? "#0f172a" : "#ffffff";
+    }
 
     private static string Hidden(string name, string value) =>
         $"""<input type="hidden" name="{Encode(name)}" value="{Encode(value)}" />""";
@@ -68,7 +103,13 @@ public static class AccountPages
 
     private static string Encode(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 
-    private static string Layout(string title, string body) => $$"""
+    // A cor ja foi validada como #rrggbb no cadastro, entao entra no CSS sem risco de injecao.
+    private static string AppStyle(AppBranding? app) =>
+        app?.Color is { } color
+            ? $"    button, button:hover {{ background: {color}; color: {ContrastText(color)}; }}"
+            : string.Empty;
+
+    private static string Layout(string title, AppBranding? app, string body) => $$"""
         <!doctype html>
         <html lang="pt-br">
         <head>
@@ -93,6 +134,9 @@ public static class AccountPages
             .error { background: #7f1d1d; color: #fecaca; padding: .6rem .7rem; border-radius: 8px; font-size: .85rem; }
             .alt { margin: 1.25rem 0 0; font-size: .85rem; color: #94a3b8; text-align: center; }
             a { color: #a5b4fc; }
+            .logo { display: block; width: 48px; height: 48px; object-fit: contain; margin: 0 0 .75rem; border-radius: 10px; }
+            .app { color: #ffffff; }
+        {{AppStyle(app)}}
           </style>
         </head>
         <body>

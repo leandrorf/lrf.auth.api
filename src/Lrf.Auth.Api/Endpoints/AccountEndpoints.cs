@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Lrf.Auth.Api.Setup;
 using Lrf.Auth.Application.Authentication;
+using Lrf.Auth.Application.Clients;
 using Lrf.Auth.Application.Users;
 using Lrf.Auth.Domain.Common;
 using Microsoft.AspNetCore.Antiforgery;
@@ -32,7 +33,7 @@ public static class AccountEndpoints
 
         var group = app.MapGroup("/account");
 
-        group.MapGet("/login", (HttpContext http, IAntiforgery antiforgery, string? returnUrl) =>
+        group.MapGet("/login", async (HttpContext http, IAntiforgery antiforgery, IClientRegistry clients, string? returnUrl, CancellationToken cancellationToken) =>
         {
             var safeReturnUrl = AccountPages.SafeReturnUrl(returnUrl);
             if (IsSignedIn(http))
@@ -41,13 +42,15 @@ public static class AccountEndpoints
             }
 
             var tokens = antiforgery.GetAndStoreTokens(http);
-            return Html(AccountPages.Login(safeReturnUrl, tokens.FormFieldName, tokens.RequestToken!));
+            var app = await AppBranding.FromReturnUrlAsync(safeReturnUrl, clients, cancellationToken);
+            return Html(AccountPages.Login(safeReturnUrl, tokens.FormFieldName, tokens.RequestToken!, app: app));
         });
 
         group.MapPost("/login", async (
             HttpContext http,
             IAntiforgery antiforgery,
             AuthenticateUserHandler handler,
+            IClientRegistry clients,
             CancellationToken cancellationToken) =>
         {
             if (http.Request.HasJsonContentType())
@@ -75,8 +78,9 @@ public static class AccountEndpoints
             if (result.IsFailure)
             {
                 var tokens = antiforgery.GetAndStoreTokens(http);
+                var app = await AppBranding.FromReturnUrlAsync(returnUrl, clients, cancellationToken);
                 return Html(
-                    AccountPages.Login(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email),
+                    AccountPages.Login(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, app),
                     ErrorResults.StatusFor(result.Error));
             }
 
@@ -84,7 +88,7 @@ public static class AccountEndpoints
             return Results.Redirect(returnUrl);
         });
 
-        group.MapGet("/register", (HttpContext http, IAntiforgery antiforgery, string? returnUrl) =>
+        group.MapGet("/register", async (HttpContext http, IAntiforgery antiforgery, IClientRegistry clients, string? returnUrl, CancellationToken cancellationToken) =>
         {
             var safeReturnUrl = AccountPages.SafeReturnUrl(returnUrl);
             if (IsSignedIn(http))
@@ -93,13 +97,15 @@ public static class AccountEndpoints
             }
 
             var tokens = antiforgery.GetAndStoreTokens(http);
-            return Html(AccountPages.Register(safeReturnUrl, tokens.FormFieldName, tokens.RequestToken!));
+            var app = await AppBranding.FromReturnUrlAsync(safeReturnUrl, clients, cancellationToken);
+            return Html(AccountPages.Register(safeReturnUrl, tokens.FormFieldName, tokens.RequestToken!, app: app));
         });
 
         group.MapPost("/register", async (
             HttpContext http,
             IAntiforgery antiforgery,
             RegisterUserHandler handler,
+            IClientRegistry clients,
             CancellationToken cancellationToken) =>
         {
             if (http.Request.HasJsonContentType())
@@ -125,8 +131,9 @@ public static class AccountEndpoints
             if (result.IsFailure)
             {
                 var tokens = antiforgery.GetAndStoreTokens(http);
+                var app = await AppBranding.FromReturnUrlAsync(returnUrl, clients, cancellationToken);
                 return Html(
-                    AccountPages.Register(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, displayName),
+                    AccountPages.Register(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, displayName, app),
                     ErrorResults.StatusFor(result.Error));
             }
 
