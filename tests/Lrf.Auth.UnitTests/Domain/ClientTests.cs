@@ -47,6 +47,8 @@ public sealed class ClientTests
     [InlineData("https://app.example.test/callback#frag", "client.invalid_redirect")]
     [InlineData("/callback", "client.invalid_redirect")]
     [InlineData("https://user:pass@app.example.test/cb", "client.invalid_redirect")]
+    [InlineData("file:///etc/passwd", "client.invalid_redirect")]
+    [InlineData("javascript:alert(1)", "client.invalid_redirect")]
     public void Redirect_RejectsInsecureOrInvalidUris(string redirect, string code) =>
         Assert.Equal(code, Spa(redirects: [redirect]).Error.Code);
 

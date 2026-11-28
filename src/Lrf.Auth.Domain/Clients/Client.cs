@@ -183,7 +183,11 @@ public sealed partial class Client
         var uris = new List<Uri>();
         foreach (var raw in (values ?? []).Select(v => v.Trim()).Where(v => v.Length > 0).Distinct(StringComparer.Ordinal))
         {
-            if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0 || !string.IsNullOrEmpty(uri.UserInfo))
+            // So http/https: no Linux, "/callback" vira file:///callback com UriKind.Absolute.
+            if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+                || uri.Fragment.Length > 0
+                || !string.IsNullOrEmpty(uri.UserInfo))
             {
                 return Result.Failure<IReadOnlyList<Uri>>(Error.Validation(
                     $"client.invalid_{kind}", $"'{raw}' nao e uma URI absoluta valida (sem fragmento e sem usuario)."));
