@@ -1,3 +1,4 @@
+using Lrf.Auth.Domain.Resources;
 using Lrf.Auth.Domain.Users;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,10 @@ namespace Lrf.Auth.Infrastructure.Persistence;
 public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<ApiResource> ApiResources => Set<ApiResource>();
+
+    public DbSet<ApiScope> ApiScopes => Set<ApiScope>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
