@@ -23,7 +23,8 @@ public sealed record CreateClientRequest(
     IReadOnlyList<string>? Scopes,
     string? Secret,
     string? LogoUri = null,
-    string? Color = null);
+    string? Color = null,
+    bool ThirdParty = false);
 
 public sealed record UpdateClientRequest(
     string? DisplayName,
@@ -33,7 +34,8 @@ public sealed record UpdateClientRequest(
     IReadOnlyList<string>? Scopes,
     string? Secret,
     string? LogoUri = null,
-    string? Color = null);
+    string? Color = null,
+    bool ThirdParty = false);
 
 /// <summary>
 /// API de administracao (IDP-8), protegida pelo escopo <c>auth.admin</c>. Toda mudanca vale na proxima autorizacao,
@@ -84,14 +86,14 @@ public static class AdminEndpoints
             Created(await handler.HandleAsync(new RegisterClientCommand(
                 request.ClientId, request.Type, request.DisplayName,
                 request.RedirectUris ?? [], request.PostLogoutRedirectUris ?? [],
-                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color), ct),
+                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color, request.ThirdParty), ct),
                 c => $"/admin/clients/{c.ClientId}"));
 
         admin.MapPut("/clients/{clientId}", async (string clientId, UpdateClientRequest request, UpdateClientHandler handler, CancellationToken ct) =>
             Ok(await handler.HandleAsync(new UpdateClientCommand(
                 clientId, request.DisplayName,
                 request.RedirectUris ?? [], request.PostLogoutRedirectUris ?? [],
-                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color), ct)));
+                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color, request.ThirdParty), ct)));
 
         admin.MapPost("/clients/{clientId}/deactivate", async (string clientId, SetClientActiveHandler handler, CancellationToken ct) =>
             Ok(await handler.HandleAsync(clientId, false, ct)));

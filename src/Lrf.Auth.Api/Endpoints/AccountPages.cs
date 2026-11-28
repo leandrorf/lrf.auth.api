@@ -37,6 +37,40 @@ public static class AccountPages
             <p class="alt">Não tem conta? <a href="/account/register?returnUrl={Uri.EscapeDataString(returnUrl)}">Criar conta</a></p>
             """);
 
+    /// <summary>
+    /// Consentimento (IDP-15): o que o app de terceiros vai acessar. O formulario volta ao <c>/oauth/authorize</c> com
+    /// os mesmos parametros do pedido, o antiforgery e a decisao.
+    /// </summary>
+    public static string Consent(
+        AppBranding app,
+        string userName,
+        IReadOnlyList<(string Title, string? Detail)> items,
+        IEnumerable<KeyValuePair<string, string>> requestFields,
+        string antiforgeryField,
+        string antiforgeryToken)
+    {
+        var list = string.Join(Environment.NewLine, items.Select(i =>
+            i.Detail is null
+                ? $"<li>{Encode(i.Title)}</li>"
+                : $"<li>{Encode(i.Title)}<br /><small>{Encode(i.Detail)}</small></li>"));
+        var hidden = string.Join(Environment.NewLine, requestFields.Select(f => Hidden(f.Key, f.Value)));
+
+        return Layout($"Autorizar {app.Name}", app, $"""
+            {Header("Autorizar", app)}
+            <p>Olá, {Encode(userName)}. O app <strong>{Encode(app.Name)}</strong> quer:</p>
+            <ul class="scopes">
+            {list}
+            </ul>
+            <form method="post" action="/oauth/authorize">
+              {Hidden(antiforgeryField, antiforgeryToken)}
+              {hidden}
+              <button type="submit" name="consent" value="accept">Permitir</button>
+              <button type="submit" name="consent" value="deny" class="secondary">Recusar</button>
+            </form>
+            <p class="alt">Você pode revogar este acesso quando quiser.</p>
+            """);
+    }
+
     public static string ForgotPassword(string antiforgeryField, string antiforgeryToken) =>
         Layout("Esqueci a senha", null, $"""
             <h1>Esqueci a senha</h1>
@@ -184,6 +218,10 @@ public static class AccountPages
             a { color: #a5b4fc; }
             .logo { display: block; width: 48px; height: 48px; object-fit: contain; margin: 0 0 .75rem; border-radius: 10px; }
             .app { color: #ffffff; }
+            .scopes { padding-left: 1.1rem; margin: .5rem 0 0; }
+            .scopes li { margin: .4rem 0; }
+            .scopes small { color: #94a3b8; }
+            button.secondary, button.secondary:hover { background: transparent; color: #e2e8f0; border: 1px solid #334155; margin-top: .5rem; }
         {{AppStyle(app)}}
           </style>
         </head>
