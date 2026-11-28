@@ -16,6 +16,7 @@ builder.Services
     .AddAdminValidation();
 builder.Services.AddProviderSession(builder.Configuration);
 builder.Services.AddClientCors();
+builder.Services.AddProviderRateLimiting(builder.Configuration);
 builder.Services.AddAdminAuthorization();
 // Enums como texto no JSON da API de administracao ("Public", "Confidential").
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -28,6 +29,9 @@ app.UseCorrelationId();
 
 // Antes da autenticacao: o preflight do /oauth/token e respondido aqui, sem chegar ao OpenIddict.
 app.UseClientCors();
+
+// Limite de requisicoes antes da autenticacao: o OpenIddict trata o /oauth/token dentro dela (IDP-12).
+app.UseRateLimiter();
 
 // O OpenIddict trata os pedidos do protocolo (discovery, JWKS, authorize, token) pelo middleware de
 // autenticacao; o cookie de sessao tambem e lido aqui.

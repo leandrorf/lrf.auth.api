@@ -130,6 +130,13 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `Keys__SigningKeyId` | não | `kid` da chave. Vazio: derivado da chave pública. |
 | `Keys__EncryptionKey` | fora de Development | 32 bytes em base64, que cifram códigos de autorização e refresh tokens. |
 | `Session__LifetimeHours` | não (`8`) | Validade da sessão sem uso, em horas. |
+| `RateLimiting__Login__PermitLimit` | não (`30`) | `POST /account/login` por IP por janela (`RateLimiting__Login__WindowSeconds`, padrão 60). |
+| `RateLimiting__Register__PermitLimit` | não (`10`) | `POST /account/register` por IP por janela. |
+| `RateLimiting__Token__PermitLimit` | não (`120`) | `POST /oauth/token` por IP por janela. `0` desliga qualquer um dos três. |
+
+Estourado o limite, a resposta é `429` com `Retry-After`. Ele complementa o bloqueio por conta: o bloqueio
+protege uma conta de força bruta, e o limite deixa caro varrer muitas contas a partir do mesmo IP. O IP é
+o da conexão; atrás de um proxy reverso, o proxy precisa repassar o IP do cliente.
 
 Fora de `Development` o container **não sobe** sem as duas chaves: uma chave gerada a cada subida
 invalidaria todos os tokens emitidos antes. Em `Development` são usadas chaves temporárias.

@@ -39,6 +39,11 @@ services:
       Server__RequireHttps: "false"
       Keys__SigningKeyPem: ${LRF_AUTH_SIGNING_KEY_PEM:?gere com openssl genrsa 2048}
       Keys__EncryptionKey: ${LRF_AUTH_ENCRYPTION_KEY:?gere com openssl rand -base64 32}
+      # IDP-12: check.sh e o contrato fazem dezenas de logins do mesmo IP em segundos; o limite real e testado
+      # nos testes de integracao.
+      RateLimiting__Login__PermitLimit: "500"
+      RateLimiting__Register__PermitLimit: "500"
+      RateLimiting__Token__PermitLimit: "1000"
       # IDP-8: bootstrap declarativo, como o compose de um app faria. Segredos so de teste.
       Bootstrap__Resources__smoke-api__DisplayName: Smoke API
       Bootstrap__Resources__smoke-api__Scopes__0: smoke.read
