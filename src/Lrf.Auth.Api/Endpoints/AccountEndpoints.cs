@@ -27,6 +27,9 @@ public static class AccountEndpoints
     public const string NameClaim = "name";
     public const string EmailClaim = "email";
 
+    /// <summary>Carimbo de seguranca da conta (<see cref="Lrf.Auth.Domain.Users.User.SecurityStamp"/>) na sessao.</summary>
+    public const string SecurityStampClaim = "lrf_security_stamp";
+
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/", () => Results.Redirect(SessionSetup.LoginPath));
@@ -139,7 +142,7 @@ public static class AccountEndpoints
 
             // Quem acabou de criar a conta pelo navegador ja sai com a sessao aberta.
             var user = result.Value;
-            await SignInAsync(http, new AuthenticatedUser(user.UserId, user.Email, user.DisplayName));
+            await SignInAsync(http, new AuthenticatedUser(user.UserId, user.Email, user.DisplayName, user.SecurityStamp));
             return Results.Redirect(returnUrl);
         });
 
@@ -195,6 +198,7 @@ public static class AccountEndpoints
                 new Claim(SubjectClaim, user.UserId.ToString()),
                 new Claim(NameClaim, user.DisplayName),
                 new Claim(EmailClaim, user.Email),
+                new Claim(SecurityStampClaim, user.SecurityStamp),
             ],
             SessionSetup.Scheme,
             NameClaim,

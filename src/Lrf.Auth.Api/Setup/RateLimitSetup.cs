@@ -35,7 +35,7 @@ public sealed class RateLimitOptions
 /// </summary>
 /// <remarks>
 /// O limitador e global e roda antes da autenticacao, porque o OpenIddict trata o token fora do roteamento. O IP e o
-/// <c>RemoteIpAddress</c>: atras de um proxy reverso, o proxy precisa repassar o IP do cliente (forwarded headers).
+/// <c>RemoteIpAddress</c>: atras de um proxy reverso, configure <c>ForwardedHeaders</c> (<see cref="HttpHardeningSetup"/>).
 /// </remarks>
 public static class RateLimitSetup
 {

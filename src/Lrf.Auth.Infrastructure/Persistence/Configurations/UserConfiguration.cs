@@ -40,6 +40,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
                 v => v.HasValue ? v.Value.UtcDateTime : (DateTime?)null,
                 v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : null);
 
+        builder.Property(u => u.SecurityStamp)
+            .HasColumnName("security_stamp")
+            .HasMaxLength(User.SecurityStampLength)
+            .IsRequired();
+
         builder.Property(u => u.CreatedAtUtc).HasColumnName("created_at_utc").HasConversion(utc).IsRequired();
         builder.Property(u => u.UpdatedAtUtc).HasColumnName("updated_at_utc").HasConversion(utc).IsRequired();
     }

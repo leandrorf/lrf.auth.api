@@ -136,7 +136,9 @@ public static class OAuthEndpoints
         identity.SetClaim(Claims.Subject, user.Id.ToString())
             .SetClaim(Claims.Name, user.DisplayName)
             .SetClaim(Claims.Email, user.Email.Value)
-            .SetClaim(Claims.ClientId, client.ClientId);
+            .SetClaim(Claims.ClientId, client.ClientId)
+            // Fica so no codigo e no refresh token (sem destino): trocar a senha invalida os dois.
+            .SetClaim(AccountEndpoints.SecurityStampClaim, user.SecurityStamp);
         identity.SetScopes(grant.Value.Scopes);
         identity.SetResources(grant.Value.Audiences);
         identity.SetDestinations(Destinations);
@@ -265,6 +267,11 @@ public static class OAuthEndpoints
             if (user.IsLockedOut(timeProvider.GetUtcNow()))
             {
                 return Forbid(Errors.InvalidGrant, "A conta esta bloqueada.");
+            }
+
+            if (!user.MatchesSecurityStamp(stored.GetClaim(AccountEndpoints.SecurityStampClaim)))
+            {
+                return Forbid(Errors.InvalidGrant, "A senha da conta foi redefinida. Entre de novo.");
             }
 
             // Recalcula a audiencia e os dados da pessoa: o recurso ou o perfil podem ter mudado desde o login.

@@ -16,6 +16,7 @@ builder.Services
     .AddAdminValidation();
 builder.Services.AddProviderSession(builder.Configuration);
 builder.Services.AddClientCors();
+builder.Services.AddTrustedProxies(builder.Configuration);
 builder.Services.AddProviderRateLimiting(builder.Configuration);
 builder.Services.AddAdminAuthorization();
 // Enums como texto no JSON da API de administracao ("Public", "Confidential").
@@ -25,6 +26,8 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
+// Primeiro: o IP real do cliente (atras de proxy) e os cabecalhos de seguranca valem para tudo que vem depois.
+app.UseHttpHardening();
 app.UseCorrelationId();
 
 // Antes da autenticacao: o preflight do /oauth/token e respondido aqui, sem chegar ao OpenIddict.

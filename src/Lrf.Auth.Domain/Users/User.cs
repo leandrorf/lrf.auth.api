@@ -19,7 +19,10 @@ public sealed class User
         DisplayName = displayName;
         CreatedAtUtc = createdAtUtc;
         UpdatedAtUtc = createdAtUtc;
+        SecurityStamp = NewSecurityStamp();
     }
+
+    public const int SecurityStampLength = 32;
 
     public Guid Id { get; private set; }
 
@@ -38,6 +41,12 @@ public sealed class User
 
     /// <summary>Ate quando a conta fica bloqueada. <c>null</c>: nao bloqueada.</summary>
     public DateTimeOffset? LockoutEndUtc { get; private set; }
+
+    /// <summary>
+    /// Carimbo de seguranca: vai na sessao e nos codigos/refresh tokens, e muda quando a senha e redefinida. Sessao ou
+    /// token com carimbo antigo deixa de valer. Vazio: conta criada antes do carimbo e ainda sem troca de senha.
+    /// </summary>
+    public string SecurityStamp { get; private set; } = string.Empty;
 
     public static Result<User> Register(Email email, PasswordHash passwordHash, string? displayName, DateTimeOffset nowUtc)
     {
@@ -87,15 +96,26 @@ public sealed class User
     }
 
     /// <summary>
-    /// Senha nova (IDP-14, recuperacao por e-mail). Quem provou ser dono do e-mail sai do bloqueio por tentativas.
+    /// Senha nova (IDP-14, recuperacao por e-mail). Quem provou ser dono do e-mail sai do bloqueio por tentativas, e
+    /// o carimbo novo derruba as sessoes e os refresh tokens abertos com a senha antiga.
     /// </summary>
     public void ResetPassword(PasswordHash newHash, DateTimeOffset nowUtc)
     {
         PasswordHash = newHash;
         FailedLoginCount = 0;
         LockoutEndUtc = null;
+        SecurityStamp = NewSecurityStamp();
         UpdatedAtUtc = nowUtc;
     }
+
+    /// <summary>
+    /// A sessao ou o token ainda vale para esta conta. Sem carimbo (emitido antes dele existir), so vale enquanto a
+    /// conta tambem nao tem carimbo, ou seja, enquanto a senha nao foi redefinida.
+    /// </summary>
+    public bool MatchesSecurityStamp(string? stamp) =>
+        string.Equals(stamp ?? string.Empty, SecurityStamp, StringComparison.Ordinal);
+
+    private static string NewSecurityStamp() => Guid.NewGuid().ToString("N");
 
     /// <summary>Troca o hash quando o algoritmo ou os parametros ficaram mais fortes (mesma senha).</summary>
     public void UpgradePasswordHash(PasswordHash newHash, DateTimeOffset nowUtc)
