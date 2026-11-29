@@ -12,13 +12,20 @@ public static class AccountPages
     public const string ContentType = "text/html; charset=utf-8";
 
     /// <summary>Aceita so caminho local (sem esquema nem host), para nao virar open redirect.</summary>
-    public static string SafeReturnUrl(string? returnUrl) =>
-        !string.IsNullOrEmpty(returnUrl)
-        && returnUrl.StartsWith('/')
-        && !returnUrl.StartsWith("//", StringComparison.Ordinal)
-        && !returnUrl.StartsWith("/\\", StringComparison.Ordinal)
-            ? returnUrl
-            : "/";
+    public static string SafeReturnUrl(string? returnUrl) => IsLocalPath(returnUrl) ? returnUrl! : "/";
+
+    /// <summary>
+    /// Caminho local de verdade, com as regras do <c>Url.IsLocalUrl</c> do ASP.NET Core e um pouco mais: comeca com
+    /// uma <c>/</c> so, sem barra invertida (o navegador le <c>\</c> como <c>/</c>) e sem caractere de controle em
+    /// lugar nenhum. O navegador apaga tab e quebra de linha da URL, entao <c>/&lt;TAB&gt;/evil.com</c> viraria
+    /// <c>//evil.com</c>: outro site.
+    /// </summary>
+    private static bool IsLocalPath(string? url) =>
+        !string.IsNullOrEmpty(url)
+        && url[0] == '/'
+        && (url.Length == 1 || url[1] != '/')
+        && !url.Contains('\\')
+        && !url.Any(char.IsControl);
 
     public static string Login(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, AppBranding? app = null) =>
         Layout(Heading("Entrar", app), app, $"""
