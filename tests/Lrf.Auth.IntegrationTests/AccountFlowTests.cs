@@ -137,6 +137,11 @@ public sealed partial class AccountFlowTests : IDisposable
     [InlineData("https://evil.example/")]
     [InlineData("//evil.example/")]
     [InlineData("/\\evil.example/")]
+    [InlineData("/\t/evil.example/")]   // o navegador apaga o tab: //evil.example
+    [InlineData("/\n/evil.example/")]
+    [InlineData("/\r/evil.example/")]
+    [InlineData("/ok\\..\\..\\evil")]
+    [InlineData(" //evil.example/")]
     public async Task Login_NeverRedirectsToAnotherSite(string returnUrl)
     {
         await RegisterAsync(NewBrowser(), "ana@example.test");
