@@ -7,7 +7,7 @@ namespace Lrf.Auth.Application.Authentication;
 
 public sealed record AuthenticateUserCommand(string? Email, string? Password);
 
-public sealed record AuthenticatedUser(Guid UserId, string Email, string DisplayName);
+public sealed record AuthenticatedUser(Guid UserId, string Email, string DisplayName, string SecurityStamp);
 
 /// <summary>
 /// Confere e-mail e senha (IDP-3). E-mail inexistente e senha errada dao a mesma resposta, e o tempo gasto e
@@ -67,7 +67,7 @@ public sealed class AuthenticateUserHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new AuthenticatedUser(user.Id, user.Email.Value, user.DisplayName);
+        return new AuthenticatedUser(user.Id, user.Email.Value, user.DisplayName, user.SecurityStamp);
     }
 
     private static Error LockedOut(DateTimeOffset lockoutEnd, DateTimeOffset now)

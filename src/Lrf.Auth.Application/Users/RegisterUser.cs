@@ -6,7 +6,7 @@ namespace Lrf.Auth.Application.Users;
 
 public sealed record RegisterUserCommand(string? Email, string? Password, string? DisplayName);
 
-public sealed record RegisteredUser(Guid UserId, string Email, string DisplayName);
+public sealed record RegisteredUser(Guid UserId, string Email, string DisplayName, string SecurityStamp);
 
 /// <summary>Cria a conta com a senha em hash forte e um <c>sub</c> estavel (IDP-3).</summary>
 public sealed class RegisterUserHandler(
@@ -62,6 +62,6 @@ public sealed class RegisterUserHandler(
         await users.AddAsync(user, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new RegisteredUser(user.Id, user.Email.Value, user.DisplayName);
+        return new RegisteredUser(user.Id, user.Email.Value, user.DisplayName, user.SecurityStamp);
     }
 }

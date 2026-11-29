@@ -1,4 +1,7 @@
+using Lrf.Auth.Api.Endpoints;
+using Lrf.Auth.Application.Abstractions;
 using Lrf.Auth.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -69,6 +72,20 @@ public static class SessionSetup
                     }
 
                     return Task.CompletedTask;
+                };
+                // A conta ainda existe e a senha nao foi redefinida depois do login? Se nao, a sessao acaba aqui.
+                options.Events.OnValidatePrincipal = async context =>
+                {
+                    var users = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
+                    var user = Guid.TryParse(context.Principal?.FindFirst(AccountEndpoints.SubjectClaim)?.Value, out var userId)
+                        ? await users.GetByIdAsync(userId, context.HttpContext.RequestAborted)
+                        : null;
+
+                    if (user is null || !user.MatchesSecurityStamp(context.Principal!.FindFirst(AccountEndpoints.SecurityStampClaim)?.Value))
+                    {
+                        context.RejectPrincipal();
+                        await context.HttpContext.SignOutAsync(Scheme);
+                    }
                 };
                 options.Events.OnRedirectToAccessDenied = context =>
                 {

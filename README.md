@@ -78,10 +78,16 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   - "Esqueci a senha" manda por e-mail um link que vale 30 minutos e funciona uma vez.
   - O link é cifrado pelo Data Protection e leva uma impressão da senha atual. Trocou a senha, todos os
     links já enviados deixam de valer, e a conta sai do bloqueio por tentativas.
+  - A senha nova troca o carimbo de segurança da conta: as sessões abertas caem e os refresh tokens e
+    códigos de autorização emitidos antes passam a dar `invalid_grant`. Access tokens já emitidos valem
+    até vencer.
   - A resposta é a mesma exista ou não a conta.
 - **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
   parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
   de requisições da IDP-12 reduz esse risco.
+- **Cabeçalhos de segurança:** toda resposta leva `Content-Security-Policy: frame-ancestors 'none'`
+  e `X-Frame-Options: DENY` (as telas não abrem dentro de outro site), `X-Content-Type-Options: nosniff`
+  e `Referrer-Policy: no-referrer` (o link de redefinição não vaza no `Referer`).
 - **Formatos dos POSTs:**
   - Formulário: exige o token antiforgery da tela e só volta para caminhos locais, sem open redirect.
   - JSON: responde `200`/`201`, ou um problem com `code` (`auth.invalid_credentials`,
@@ -148,6 +154,7 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `RateLimiting__Register__PermitLimit` | não (`10`) | `POST /account/register` por IP por janela. |
 | `RateLimiting__Token__PermitLimit` | não (`120`) | `POST /oauth/token` por IP por janela. |
 | `RateLimiting__PasswordReset__PermitLimit` | não (`5`) | `POST /account/forgot-password` por IP por janela. `0` desliga qualquer um dos limites. |
+| `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0` | atrás de proxy | IPs ou redes CIDR dos proxies reversos confiáveis. O `X-Forwarded-For` deles vira o IP do cliente, que o limite de requisições usa. Sem a lista, o cabeçalho é ignorado e o IP é o da conexão. |
 | `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. |
 | `Smtp__Port`, `Smtp__From`, `Smtp__User`, `Smtp__Password`, `Smtp__UseTls` | não | Porta (`25`), remetente, credenciais e STARTTLS (`false`). |
 

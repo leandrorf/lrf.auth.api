@@ -62,4 +62,37 @@ public sealed class UserTests
             Assert.False(user.RecordFailedLogin(Now));
         }
     }
+
+    [Fact]
+    public void ResetPassword_ChangesTheSecurityStamp_SoOlderSessionsStopMatching()
+    {
+        var user = NewUser();
+        var before = user.SecurityStamp;
+        Assert.Equal(User.SecurityStampLength, before.Length);
+        Assert.True(user.MatchesSecurityStamp(before));
+
+        user.ResetPassword(PasswordHash.FromTrusted("h2"), Now);
+
+        Assert.NotEqual(before, user.SecurityStamp);
+        Assert.False(user.MatchesSecurityStamp(before));
+        Assert.True(user.MatchesSecurityStamp(user.SecurityStamp));
+    }
+
+    [Fact]
+    public void AMissingStamp_OnlyMatchesAnAccountWithoutOne()
+    {
+        // Sessao/token emitido antes do carimbo existir nao vale para uma conta que ja tem carimbo.
+        Assert.False(NewUser().MatchesSecurityStamp(null));
+    }
+
+    [Fact]
+    public void UpgradingTheHash_KeepsTheStamp()
+    {
+        var user = NewUser();
+        var stamp = user.SecurityStamp;
+
+        user.UpgradePasswordHash(PasswordHash.FromTrusted("h2"), Now);
+
+        Assert.Equal(stamp, user.SecurityStamp);
+    }
 }
