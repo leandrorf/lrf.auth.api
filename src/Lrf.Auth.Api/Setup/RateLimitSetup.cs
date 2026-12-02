@@ -28,7 +28,8 @@ public sealed class RateLimitOptions
 }
 
 /// <summary>
-/// Limite de requisicoes por IP (ADR-0015, decisao 6; IDP-12) em <c>/oauth/token</c>, <c>/account/login</c> e
+/// Limite de requisicoes por IP (ADR-0015, decisao 6; IDP-12) em <c>/oauth/token</c>, <c>/account/login</c> (e o codigo do
+/// segundo fator, <c>/account/login/mfa</c>) e
 /// <c>/account/register</c>. Complementa o bloqueio por conta (IDP-3): o bloqueio protege uma conta de forca bruta;
 /// o limite deixa caro varrer muitas contas a partir do mesmo IP. Estourou, a resposta e <c>429</c> com
 /// <c>Retry-After</c>.
@@ -90,7 +91,9 @@ public static class RateLimitSetup
             return ("token", options.Token);
         }
 
-        if (request.Path.Equals("/account/login", StringComparison.OrdinalIgnoreCase))
+        // MFA-4: o codigo do segundo fator divide o limite do login (o mesmo balde por IP).
+        if (request.Path.Equals("/account/login", StringComparison.OrdinalIgnoreCase)
+            || request.Path.Equals("/account/login/mfa", StringComparison.OrdinalIgnoreCase))
         {
             return ("login", options.Login);
         }

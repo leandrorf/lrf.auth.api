@@ -7,7 +7,10 @@ namespace Lrf.Auth.Application.Authentication;
 
 public sealed record AuthenticateUserCommand(string? Email, string? Password);
 
-public sealed record AuthenticatedUser(Guid UserId, string Email, string DisplayName, string SecurityStamp);
+/// <param name="MfaRequired">MFA-4: a senha conferiu, mas a conta tem o segundo fator: a sessao so abre com o codigo.</param>
+/// <param name="Methods">MFA-5: como a pessoa entrou (claim <c>amr</c>); nulo = so a senha.</param>
+public sealed record AuthenticatedUser(
+    Guid UserId, string Email, string DisplayName, string SecurityStamp, bool MfaRequired = false, IReadOnlyList<string>? Methods = null);
 
 /// <summary>
 /// Confere e-mail e senha (IDP-3). E-mail inexistente e senha errada dao a mesma resposta, e o tempo gasto e
@@ -60,17 +63,23 @@ public sealed class AuthenticateUserHandler(
                 : InvalidCredentials);
         }
 
-        user.RecordSuccessfulLogin(now);
+        // MFA-4: com o segundo fator, a senha certa nao zera o contador de tentativas: senao quem tem a senha errava o
+        // codigo 4 vezes, entrava de novo com a senha e nunca chegava ao bloqueio. O contador zera so com o codigo certo.
+        if (!user.IsMfaEnabled)
+        {
+            user.RecordSuccessfulLogin(now);
+        }
+
         if (verification == PasswordVerification.SuccessRehashNeeded)
         {
             user.UpgradePasswordHash(PasswordHash.FromTrusted(passwordHasher.Hash(password)), now);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new AuthenticatedUser(user.Id, user.Email.Value, user.DisplayName, user.SecurityStamp);
+        return new AuthenticatedUser(user.Id, user.Email.Value, user.DisplayName, user.SecurityStamp, MfaRequired: user.IsMfaEnabled);
     }
 
-    private static Error LockedOut(DateTimeOffset lockoutEnd, DateTimeOffset now)
+    internal static Error LockedOut(DateTimeOffset lockoutEnd, DateTimeOffset now)
     {
         var minutes = Math.Max(1, (int)Math.Ceiling((lockoutEnd - now).TotalMinutes));
         return Error.Forbidden(

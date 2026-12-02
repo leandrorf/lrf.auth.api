@@ -76,6 +76,10 @@ public sealed class OidcContractTests
         Assert.Equal([Smoke.Spa], idToken.Audiences);
         Assert.Equal("nn", idToken.GetClaim("nonce").Value);
         Assert.Equal(access.Subject, idToken.Subject);
+
+        // MFA-5 (ADR-0022 do expense.tracking): como a pessoa entrou (RFC 8176); o usuario do smoke so tem senha.
+        Assert.Equal(["pwd"], access.Claims.Where(c => c.Type == "amr").Select(c => c.Value));
+        Assert.Equal(["pwd"], idToken.Claims.Where(c => c.Type == "amr").Select(c => c.Value));
     }
 
     [ContractFact]

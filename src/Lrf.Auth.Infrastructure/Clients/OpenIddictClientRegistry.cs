@@ -23,6 +23,7 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
     internal const string ActiveProperty = "lrf_active";
     internal const string LogoProperty = "lrf_logo_uri";
     internal const string ColorProperty = "lrf_color";
+    internal const string RequiresMfaProperty = "lrf_requires_mfa";
 
     public async Task<bool> ExistsAsync(string clientId, CancellationToken cancellationToken) =>
         await applications.FindByClientIdAsync(clientId, cancellationToken) is not null;
@@ -146,6 +147,14 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
         // IDP-9: a marca fica nas propriedades da aplicacao, junto do resto do cadastro.
         SetOrRemove(descriptor, LogoProperty, client.Branding.LogoUri?.OriginalString);
         SetOrRemove(descriptor, ColorProperty, client.Branding.Color);
+        if (client.RequiresMfa)
+        {
+            descriptor.Properties[RequiresMfaProperty] = JsonSerializer.SerializeToElement(true);
+        }
+        else
+        {
+            descriptor.Properties.Remove(RequiresMfaProperty);
+        }
     }
 
     private static void SetOrRemove(OpenIddictApplicationDescriptor descriptor, string key, string? value)
@@ -203,7 +212,8 @@ internal sealed class OpenIddictClientRegistry(IOpenIddictApplicationManager app
             .WithBranding(new ClientBranding(
                 GetString(properties, LogoProperty) is { } logo ? new Uri(logo, UriKind.Absolute) : null,
                 GetString(properties, ColorProperty)))
-            .WithThirdParty(await applications.GetConsentTypeAsync(application, cancellationToken) == ConsentTypes.Explicit);
+            .WithThirdParty(await applications.GetConsentTypeAsync(application, cancellationToken) == ConsentTypes.Explicit)
+            .WithRequiresMfa(properties.TryGetValue(RequiresMfaProperty, out var mfa) && mfa.ValueKind == JsonValueKind.True);
     }
 
     private static List<Uri> ToUris(ImmutableArray<string> values) =>

@@ -90,6 +90,20 @@ public static class OAuthEndpoints
             return Forbid(Errors.InvalidScope, grant.Error.Description);
         }
 
+        // MFA-8 (ADR-0022 do expense.tracking): app que exige o segundo fator. Sem MFA ligado, a pessoa ve o porque e o
+        // caminho para ligar; com MFA ligado mas sessao so de senha (aberta antes de ligar), entra de novo.
+        if (client.RequiresMfa && !session.Principal!.HasClaim(AccountEndpoints.AuthMethodClaim, "otp")
+            && !session.Principal.HasClaim(AccountEndpoints.AuthMethodClaim, "mfa"))
+        {
+            if (!user.IsMfaEnabled)
+            {
+                return Results.Content(MfaPages.Required(client.DisplayName), AccountPages.ContentType, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            await http.SignOutAsync(SessionSetup.Scheme);
+            return ChallengeLogin(http, request, dropPrompt: false);
+        }
+
         // IDP-15: app de terceiros so recebe o codigo com o consentimento da pessoa, pedido uma vez e guardado como
         // autorizacao permanente do OpenIddict (que tambem prende os refresh tokens a ela).
         string? applicationId = null;
@@ -139,6 +153,9 @@ public static class OAuthEndpoints
             .SetClaim(Claims.ClientId, client.ClientId)
             // Fica so no codigo e no refresh token (sem destino): trocar a senha invalida os dois.
             .SetClaim(AccountEndpoints.SecurityStampClaim, user.SecurityStamp);
+        // MFA-5 (RFC 8176): como a pessoa entrou nesta sessao (pwd; com o segundo fator, tambem mfa e otp).
+        var methods = session.Principal!.FindAll(AccountEndpoints.AuthMethodClaim).Select(c => c.Value).Distinct().ToImmutableArray();
+        identity.SetClaims(Claims.AuthenticationMethodReference, methods.IsEmpty ? ["pwd"] : methods);
         identity.SetScopes(grant.Value.Scopes);
         identity.SetResources(grant.Value.Audiences);
         identity.SetDestinations(Destinations);
@@ -340,6 +357,7 @@ public static class OAuthEndpoints
     {
         Claims.Subject => [OpenIddictConstants.Destinations.AccessToken, OpenIddictConstants.Destinations.IdentityToken],
         Claims.ClientId => [OpenIddictConstants.Destinations.AccessToken],
+        Claims.AuthenticationMethodReference => [OpenIddictConstants.Destinations.AccessToken, OpenIddictConstants.Destinations.IdentityToken],
         Claims.Name when claim.Subject?.HasScope(Scopes.Profile) == true => [OpenIddictConstants.Destinations.IdentityToken],
         Claims.Email when claim.Subject?.HasScope(Scopes.Email) == true => [OpenIddictConstants.Destinations.IdentityToken],
         _ => [],

@@ -30,12 +30,15 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `/oauth/userinfo` | Dados da pessoa do access token (`sub`; `name` com `profile`; `email` com `email`) |
 | `POST /oauth/revoke` | Revoga um refresh token (RFC 7009); responde 200 mesmo para token desconhecido |
 | `/oauth/logout` | Logout OIDC (`end_session`): fecha a sessão e volta ao `post_logout_redirect_uri` cadastrado do app |
-| `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` |
+| `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` (com o segundo fator ligado, pede o código antes) |
+| `POST /account/login/mfa` | Segundo passo do login: o código do app autenticador ou um código de recuperação |
+| `GET /account/security` | Segurança da conta: ligar (QR code e códigos de recuperação) e desligar a verificação em duas etapas |
 | `GET/POST /account/register` | Tela de cadastro; o POST cria a conta, abre a sessão e volta ao `returnUrl` |
 | `POST /account/logout` | Encerra a sessão do provedor |
 | `GET/POST /account/forgot-password` | "Esqueci a senha": manda por e-mail um link de redefinição, se a conta existir |
 | `GET/POST /account/reset-password?token=` | Escolhe a senha nova pelo link do e-mail |
 | `GET /account/me` | Dados da sessão atual (`sub`, `email`, `name`); 401 sem sessão |
+| `DELETE /admin/users/{id}/mfa` | Desliga o segundo fator de quem perdeu o celular e os códigos (escopo `auth.admin`) |
 | `/health/live`, `/health/ready` | Vivacidade e prontidão (a prontidão checa o banco) |
 
 ### Tokens
@@ -82,6 +85,21 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
     códigos de autorização emitidos antes passam a dar `invalid_grant`. Access tokens já emitidos valem
     até vencer.
   - A resposta é a mesma exista ou não a conta.
+- **Verificação em duas etapas (TOTP):** opcional por conta, ligada em `/account/security`.
+  - Ligar: a tela mostra o QR code (gerado no servidor) e a chave para digitar; o primeiro código do app confirma. Os
+    10 códigos de recuperação aparecem uma vez só e ficam guardados só em hash. O segredo vai para o banco cifrado pelo
+    Data Protection.
+  - Login: senha certa com o segundo fator ligado não abre a sessão; a tela pede o código (vale 5 minutos). No JSON, a
+    senha certa responde `401` com `code: auth.mfa_required` e um `mfaToken`, que vai com o código para
+    `POST /account/login/mfa`.
+  - Código: 6 dígitos, passo de 30 s, aceita o passo atual e um de cada lado; o mesmo código não entra duas vezes. Cada
+    código de recuperação vale uma vez e o uso avisa por e-mail.
+  - Bloqueio: código errado conta para o mesmo bloqueio da senha (5 seguidos, 15 minutos). Com o segundo fator ligado,
+    a senha certa não zera o contador; só o código certo zera.
+  - Ligar e desligar (desligar pede a senha e um código) trocam o carimbo de segurança: as outras sessões e os refresh
+    tokens caem, e um e-mail avisa. Redefinir a senha não desliga o segundo fator.
+  - Os tokens levam `amr` (RFC 8176): `["pwd"]`, ou `["pwd","mfa","otp"]` com o código do app (`["pwd","mfa"]` com um de
+    recuperação).
 - **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
   parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
   de requisições da IDP-12 reduz esse risco.
@@ -131,6 +149,9 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
   - Ao recusar, o app recebe `access_denied`.
   - `prompt=consent` pede de novo, e `prompt=none` sem consentimento dá `consent_required`.
   - Apps do próprio dono (padrão) não têm essa tela.
+- **Exigir o segundo fator (`RequireMfa: true`):** o app só recebe código de quem entrou com a verificação em duas
+  etapas. Quem não tem o segundo fator ligado vê uma tela que manda ligar; quem tem, mas está numa sessão só de senha,
+  entra de novo.
 - **Marca:** quando um app manda a pessoa ao provedor, as telas de login e de cadastro mostram o nome dele.
   Os textos ficam "Entrar em" e "Criar conta em" seguidos do nome do app.
   - A logo e a cor são opcionais.
@@ -249,6 +270,7 @@ environment:
   Bootstrap__Clients__minha-spa__LogoUri: https://app.exemplo.com/logo.png   # opcional
   Bootstrap__Clients__minha-spa__Color: "#10b981"                            # opcional
   Bootstrap__Clients__minha-spa__ThirdParty: "false"                         # true: pede consentimento
+  Bootstrap__Clients__minha-spa__RequireMfa: "false"                         # true: só entra com o segundo fator
   Bootstrap__Clients__minha-spa__RedirectUris__0: https://app.exemplo.com/callback
   Bootstrap__Clients__minha-spa__PostLogoutRedirectUris__0: https://app.exemplo.com/
   Bootstrap__Clients__minha-spa__GrantTypes__0: authorization_code
