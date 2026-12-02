@@ -34,6 +34,10 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 
         services.AddScoped<RegisterUserHandler>();
+        // BETA-2 (expense.tracking): cadastro so por convite quando Registration:AllowedEmails tem e-mails.
+        var registration = configuration.GetSection(RegistrationPolicy.SectionName).GetSection("AllowedEmails");
+        services.AddSingleton(RegistrationPolicy.FromEntries(registration.Value, registration.GetChildren().Select(c => c.Value)));
+        services.AddScoped<SignUpHandler>();
         services.AddScoped<AuthenticateUserHandler>();
         // MFA (ADR-0022 do expense.tracking): segundo fator por TOTP.
         services.AddScoped<Application.Authentication.ISecretProtector, DataProtectionSecretProtector>();

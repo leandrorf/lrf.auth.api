@@ -117,7 +117,7 @@ public static class AccountEndpoints
             return Results.Redirect(returnUrl);
         });
 
-        group.MapGet("/register", async (HttpContext http, IAntiforgery antiforgery, IClientRegistry clients, string? returnUrl, CancellationToken cancellationToken) =>
+        group.MapGet("/register", async (HttpContext http, IAntiforgery antiforgery, IClientRegistry clients, RegistrationPolicy policy, string? returnUrl, CancellationToken cancellationToken) =>
         {
             var safeReturnUrl = AccountPages.SafeReturnUrl(returnUrl);
             if (IsSignedIn(http))
@@ -127,13 +127,14 @@ public static class AccountEndpoints
 
             var tokens = antiforgery.GetAndStoreTokens(http);
             var app = await AppBranding.FromReturnUrlAsync(safeReturnUrl, clients, cancellationToken);
-            return Html(AccountPages.Register(safeReturnUrl, tokens.FormFieldName, tokens.RequestToken!, app: app));
+            return Html(AccountPages.Register(safeReturnUrl, tokens.FormFieldName, tokens.RequestToken!, app: app, inviteOnly: policy.IsInviteOnly));
         });
 
         group.MapPost("/register", async (
             HttpContext http,
             IAntiforgery antiforgery,
-            RegisterUserHandler handler,
+            SignUpHandler handler,
+            RegistrationPolicy policy,
             IClientRegistry clients,
             CancellationToken cancellationToken) =>
         {
@@ -162,7 +163,7 @@ public static class AccountEndpoints
                 var tokens = antiforgery.GetAndStoreTokens(http);
                 var app = await AppBranding.FromReturnUrlAsync(returnUrl, clients, cancellationToken);
                 return Html(
-                    AccountPages.Register(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, displayName, app),
+                    AccountPages.Register(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, displayName, app, policy.IsInviteOnly),
                     ErrorResults.StatusFor(result.Error));
             }
 
