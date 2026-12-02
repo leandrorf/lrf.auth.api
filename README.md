@@ -112,6 +112,10 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   - Segurança: a origem e o RP ID são conferidos (uma página falsa em outro domínio não usa a passkey); contador de
     assinaturas que não avança é recusado (clone). O estado da cerimônia vai cifrado pelo Data Protection e vale 5 minutos.
   - Cadastrar e remover avisam por e-mail; remover troca o carimbo de segurança (as outras sessões caem).
+- **Cadastro por convite:** com `Registration__AllowedEmails`, só os e-mails da lista criam conta, sem diferença entre
+  maiúsculas e minúsculas. Os outros recebem `403` com `code: registration.not_invited` (na tela, a mesma mensagem), e
+  a resposta não diz quem está na lista; fora dela, a resposta é a mesma exista a conta ou não. A tela de cadastro avisa
+  que é só para convidados. As contas do bootstrap declarativo não passam pela lista. Sem a lista, o cadastro é aberto.
 - **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
   parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
   de requisições da IDP-12 reduz esse risco.
@@ -121,7 +125,7 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 - **Formatos dos POSTs:**
   - Formulário: exige o token antiforgery da tela e só volta para caminhos locais, sem open redirect.
   - JSON: responde `200`/`201`, ou um problem com `code` (`auth.invalid_credentials`,
-    `auth.locked_out`, `user.email_in_use`, `password.too_short`…).
+    `auth.locked_out`, `user.email_in_use`, `registration.not_invited`, `password.too_short`…).
 
 ### Recursos e escopos
 
@@ -193,6 +197,7 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `Passkeys__RpName` | não (`lrf.auth`) | Nome mostrado pelo aparelho ao criar a passkey. |
 | `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. |
 | `Smtp__Port`, `Smtp__From`, `Smtp__User`, `Smtp__Password`, `Smtp__UseTls` | não | Porta (`25`), remetente, credenciais e STARTTLS (`false`). |
+| `Registration__AllowedEmails` | não | Cadastro só por convite: os e-mails que podem criar conta, separados por vírgula (ou `Registration__AllowedEmails__0`, `__1`…). Vazio: cadastro aberto. Um e-mail inválido na lista impede a subida. |
 
 Estourado o limite, a resposta é `429` com `Retry-After`. Ele complementa o bloqueio por conta: o bloqueio
 protege uma conta de força bruta, e o limite deixa caro varrer muitas contas a partir do mesmo IP. O IP é

@@ -126,9 +126,10 @@ public static class AccountPages
             <p class="alt"><a href="/account/forgot-password">Pedir um link novo</a></p>
             """);
 
-    public static string Register(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, string? displayName = null, AppBranding? app = null) =>
+    public static string Register(string returnUrl, string antiforgeryField, string antiforgeryToken, string? error = null, string? email = null, string? displayName = null, AppBranding? app = null, bool inviteOnly = false) =>
         Layout(Heading("Criar conta", app), app, $"""
             {Header("Criar conta", app)}
+            {(inviteOnly ? "<p class=\"alt\" data-invite-only>Cadastro só para convidados: use o e-mail em que recebeu o convite.</p>" : string.Empty)}
             {ErrorBlock(error)}
             <form method="post" action="/account/register">
               {Hidden(antiforgeryField, antiforgeryToken)}
