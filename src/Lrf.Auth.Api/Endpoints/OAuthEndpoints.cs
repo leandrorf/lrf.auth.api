@@ -54,6 +54,7 @@ public static class OAuthEndpoints
         IOpenIddictAuthorizationManager authorizations,
         IResourceRepository resources,
         IAntiforgery antiforgery,
+        IPasskeyRepository passkeys,
         CancellationToken cancellationToken)
     {
         var request = http.GetOpenIddictServerRequest()
@@ -95,7 +96,8 @@ public static class OAuthEndpoints
         if (client.RequiresMfa && !session.Principal!.HasClaim(AccountEndpoints.AuthMethodClaim, "otp")
             && !session.Principal.HasClaim(AccountEndpoints.AuthMethodClaim, "mfa"))
         {
-            if (!user.IsMfaEnabled)
+            // PKY-4: com passkey cadastrada, entrar de novo ja resolve (pela passkey).
+            if (!user.IsMfaEnabled && !await passkeys.AnyAsync(user.Id, cancellationToken))
             {
                 return Results.Content(MfaPages.Required(client.DisplayName), AccountPages.ContentType, statusCode: StatusCodes.Status403Forbidden);
             }

@@ -93,7 +93,9 @@ public static class RateLimitSetup
 
         // MFA-4: o codigo do segundo fator divide o limite do login (o mesmo balde por IP).
         if (request.Path.Equals("/account/login", StringComparison.OrdinalIgnoreCase)
-            || request.Path.Equals("/account/login/mfa", StringComparison.OrdinalIgnoreCase))
+            || request.Path.Equals("/account/login/mfa", StringComparison.OrdinalIgnoreCase)
+            // PKY-4: a resposta da passkey tambem (as opcoes nao tocam o banco).
+            || request.Path.Equals("/account/login/passkey", StringComparison.OrdinalIgnoreCase))
         {
             return ("login", options.Login);
         }

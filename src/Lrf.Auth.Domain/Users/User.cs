@@ -115,6 +115,16 @@ public sealed class User
     public bool MatchesSecurityStamp(string? stamp) =>
         string.Equals(stamp ?? string.Empty, SecurityStamp, StringComparison.Ordinal);
 
+    /// <summary>
+    /// PKY-2: troca o carimbo (as outras sessoes e os refresh tokens caem), por exemplo ao remover uma passkey que pode
+    /// estar com outra pessoa.
+    /// </summary>
+    public void RevokeSessions(DateTimeOffset nowUtc)
+    {
+        SecurityStamp = NewSecurityStamp();
+        UpdatedAtUtc = nowUtc;
+    }
+
     private static string NewSecurityStamp() => Guid.NewGuid().ToString("N");
 
     // ---------- MFA (ADR-0022 do expense.tracking): segundo fator por TOTP ----------

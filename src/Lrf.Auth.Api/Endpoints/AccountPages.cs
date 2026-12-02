@@ -40,6 +40,7 @@ public static class AccountPages
               <input id="password" name="password" type="password" autocomplete="current-password" required />
               <button type="submit">Entrar</button>
             </form>
+            {PasskeyPages.LoginButton(returnUrl)}
             <p class="alt"><a href="/account/forgot-password">Esqueci a senha</a></p>
             <p class="alt">Não tem conta? <a href="/account/register?returnUrl={Uri.EscapeDataString(returnUrl)}">Criar conta</a></p>
             """);

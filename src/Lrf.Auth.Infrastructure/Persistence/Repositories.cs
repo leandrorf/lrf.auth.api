@@ -19,6 +19,24 @@ internal sealed class UserRepository(AuthDbContext db) : IUserRepository
         await db.Users.AddAsync(user, cancellationToken);
 }
 
+/// <summary>PKY-2: passkeys das contas.</summary>
+internal sealed class PasskeyRepository(AuthDbContext db) : IPasskeyRepository
+{
+    public async Task<IReadOnlyList<Passkey>> ListByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.Passkeys.Where(p => p.UserId == userId).OrderBy(p => p.CreatedAtUtc).ToListAsync(cancellationToken);
+
+    public Task<Passkey?> GetByCredentialIdAsync(byte[] credentialId, CancellationToken cancellationToken) =>
+        db.Passkeys.FirstOrDefaultAsync(p => p.CredentialId == credentialId, cancellationToken);
+
+    public Task<bool> AnyAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Passkeys.AnyAsync(p => p.UserId == userId, cancellationToken);
+
+    public async Task AddAsync(Passkey passkey, CancellationToken cancellationToken) =>
+        await db.Passkeys.AddAsync(passkey, cancellationToken);
+
+    public void Remove(Passkey passkey) => db.Passkeys.Remove(passkey);
+}
+
 internal sealed class UnitOfWork(AuthDbContext db) : IUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
