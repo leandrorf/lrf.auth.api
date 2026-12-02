@@ -30,6 +30,9 @@ public static class AccountEndpoints
     /// <summary>Carimbo de seguranca da conta (<see cref="Lrf.Auth.Domain.Users.User.SecurityStamp"/>) na sessao.</summary>
     public const string SecurityStampClaim = "lrf_security_stamp";
 
+    /// <summary>MFA-5: como a pessoa entrou (RFC 8176): <c>pwd</c>, e <c>mfa</c>/<c>otp</c> com o segundo fator.</summary>
+    public const string AuthMethodClaim = "amr";
+
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/", () => Results.Redirect(SessionSetup.LoginPath));
@@ -54,6 +57,8 @@ public static class AccountEndpoints
             IAntiforgery antiforgery,
             AuthenticateUserHandler handler,
             IClientRegistry clients,
+            IMfaChallenges challenges,
+            TimeProvider timeProvider,
             CancellationToken cancellationToken) =>
         {
             if (http.Request.HasJsonContentType())
@@ -63,6 +68,19 @@ public static class AccountEndpoints
                 if (apiResult.IsFailure)
                 {
                     return ErrorResults.Problem(apiResult.Error);
+                }
+
+                // MFA-4: a senha conferiu, mas falta o codigo: 401 com o token de continuacao (POST /account/login/mfa).
+                if (apiResult.Value.MfaRequired)
+                {
+                    return Results.Problem(
+                        title: "Informe o codigo da verificacao em duas etapas.",
+                        statusCode: StatusCodes.Status401Unauthorized,
+                        extensions: new Dictionary<string, object?>
+                        {
+                            ["code"] = MfaRequiredCode,
+                            ["mfaToken"] = IssueChallenge(challenges, timeProvider, apiResult.Value),
+                        });
                 }
 
                 await SignInAsync(http, apiResult.Value);
@@ -85,6 +103,14 @@ public static class AccountEndpoints
                 return Html(
                     AccountPages.Login(returnUrl, tokens.FormFieldName, tokens.RequestToken!, result.Error.Description, email, app),
                     ErrorResults.StatusFor(result.Error));
+            }
+
+            if (result.Value.MfaRequired)
+            {
+                var mfaTokens = antiforgery.GetAndStoreTokens(http);
+                var branding = await AppBranding.FromReturnUrlAsync(returnUrl, clients, cancellationToken);
+                return Html(MfaPages.Challenge(
+                    returnUrl, IssueChallenge(challenges, timeProvider, result.Value), mfaTokens.FormFieldName, mfaTokens.RequestToken!, app: branding));
             }
 
             await SignInAsync(http, result.Value);
@@ -172,7 +198,13 @@ public static class AccountEndpoints
                 http.User.FindFirstValue(EmailClaim) ?? string.Empty))
             : Results.Redirect(safeReturnUrl);
 
-    private static async Task<(IFormCollection? Form, IResult? Rejection)> ReadProtectedFormAsync(
+    /// <summary>MFA-4: o codigo do segundo fator esta faltando (JSON).</summary>
+    public const string MfaRequiredCode = "auth.mfa_required";
+
+    private static string IssueChallenge(IMfaChallenges challenges, TimeProvider timeProvider, AuthenticatedUser user) =>
+        challenges.Issue(new MfaChallenge(user.UserId, user.SecurityStamp, timeProvider.GetUtcNow() + VerifyMfaHandler.ChallengeLifetime));
+
+    internal static async Task<(IFormCollection? Form, IResult? Rejection)> ReadProtectedFormAsync(
         HttpContext http, IAntiforgery antiforgery, CancellationToken cancellationToken)
     {
         if (!http.Request.HasFormContentType)
@@ -191,7 +223,7 @@ public static class AccountEndpoints
         return (await http.Request.ReadFormAsync(cancellationToken), null);
     }
 
-    private static Task SignInAsync(HttpContext http, AuthenticatedUser user)
+    internal static Task SignInAsync(HttpContext http, AuthenticatedUser user)
     {
         var identity = new ClaimsIdentity(
             [
@@ -199,6 +231,7 @@ public static class AccountEndpoints
                 new Claim(NameClaim, user.DisplayName),
                 new Claim(EmailClaim, user.Email),
                 new Claim(SecurityStampClaim, user.SecurityStamp),
+                .. (user.Methods ?? AuthMethods.PasswordOnly).Select(m => new Claim(AuthMethodClaim, m)),
             ],
             SessionSetup.Scheme,
             NameClaim,
@@ -207,6 +240,6 @@ public static class AccountEndpoints
         return http.SignInAsync(SessionSetup.Scheme, new ClaimsPrincipal(identity));
     }
 
-    private static IResult Html(string content, int statusCode = StatusCodes.Status200OK) =>
+    internal static IResult Html(string content, int statusCode = StatusCodes.Status200OK) =>
         Results.Content(content, AccountPages.ContentType, statusCode: statusCode);
 }

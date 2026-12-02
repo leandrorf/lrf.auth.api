@@ -24,7 +24,8 @@ public sealed record CreateClientRequest(
     string? Secret,
     string? LogoUri = null,
     string? Color = null,
-    bool ThirdParty = false);
+    bool ThirdParty = false,
+    bool RequireMfa = false);
 
 public sealed record UpdateClientRequest(
     string? DisplayName,
@@ -35,7 +36,8 @@ public sealed record UpdateClientRequest(
     string? Secret,
     string? LogoUri = null,
     string? Color = null,
-    bool ThirdParty = false);
+    bool ThirdParty = false,
+    bool RequireMfa = false);
 
 /// <summary>
 /// API de administracao (IDP-8), protegida pelo escopo <c>auth.admin</c>. Toda mudanca vale na proxima autorizacao,
@@ -46,6 +48,16 @@ public static class AdminEndpoints
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
     {
         var admin = app.MapGroup("/admin").RequireAuthorization(AdminSetup.Policy);
+
+        // ---- Usuarios ----
+
+        // MFA-6 (ADR-0022 do expense.tracking): desliga o segundo fator de quem perdeu o celular e os codigos de
+        // recuperacao; a pessoa recebe um e-mail e as sessoes dela caem.
+        admin.MapDelete("/users/{userId:guid}/mfa", async (Guid userId, Lrf.Auth.Application.Authentication.MfaSettingsHandler handler, CancellationToken ct) =>
+        {
+            var result = await handler.AdminResetAsync(userId, ct);
+            return result.IsSuccess ? Results.NoContent() : ErrorResults.Problem(result.Error);
+        });
 
         // ---- Recursos e escopos ----
 
@@ -86,14 +98,14 @@ public static class AdminEndpoints
             Created(await handler.HandleAsync(new RegisterClientCommand(
                 request.ClientId, request.Type, request.DisplayName,
                 request.RedirectUris ?? [], request.PostLogoutRedirectUris ?? [],
-                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color, request.ThirdParty), ct),
+                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color, request.ThirdParty, request.RequireMfa), ct),
                 c => $"/admin/clients/{c.ClientId}"));
 
         admin.MapPut("/clients/{clientId}", async (string clientId, UpdateClientRequest request, UpdateClientHandler handler, CancellationToken ct) =>
             Ok(await handler.HandleAsync(new UpdateClientCommand(
                 clientId, request.DisplayName,
                 request.RedirectUris ?? [], request.PostLogoutRedirectUris ?? [],
-                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color, request.ThirdParty), ct)));
+                request.GrantTypes ?? [], request.Scopes ?? [], request.Secret, request.LogoUri, request.Color, request.ThirdParty, request.RequireMfa), ct)));
 
         admin.MapPost("/clients/{clientId}/deactivate", async (string clientId, SetClientActiveHandler handler, CancellationToken ct) =>
             Ok(await handler.HandleAsync(clientId, false, ct)));

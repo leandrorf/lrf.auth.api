@@ -134,11 +134,34 @@ namespace Lrf.Auth.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("lockout_end_utc");
 
+                    b.Property<DateTime?>("MfaEnabledAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("mfa_enabled_at_utc");
+
+                    b.Property<long?>("MfaLastUsedStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mfa_last_used_step");
+
+                    b.Property<string>("MfaSecretProtected")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("mfa_secret");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(512)
                         .HasColumnType("varchar(512)")
                         .HasColumnName("password_hash");
+
+                    b.Property<string>("PendingMfaSecretProtected")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("mfa_pending_secret");
+
+                    b.Property<string>("RecoveryCodeHashes")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("mfa_recovery_codes");
 
                     b.Property<string>("SecurityStamp")
                         .IsRequired()

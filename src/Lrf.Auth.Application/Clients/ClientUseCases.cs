@@ -31,7 +31,8 @@ public sealed record RegisterClientCommand(
     string? Secret,
     string? LogoUri = null,
     string? Color = null,
-    bool IsThirdParty = false);
+    bool IsThirdParty = false,
+    bool RequiresMfa = false);
 
 public sealed record ClientSummary(
     string ClientId,
@@ -44,7 +45,8 @@ public sealed record ClientSummary(
     bool IsActive,
     string? LogoUri,
     string? Color,
-    bool IsThirdParty)
+    bool IsThirdParty,
+    bool RequiresMfa = false)
 {
     public static ClientSummary From(Client client) => new(
         client.ClientId,
@@ -57,7 +59,8 @@ public sealed record ClientSummary(
         client.IsActive,
         client.Branding.LogoUri?.OriginalString,
         client.Branding.Color,
-        client.IsThirdParty);
+        client.IsThirdParty,
+        client.RequiresMfa);
 }
 
 /// <summary>Cadastra um app (IDP-5). Os escopos permitidos precisam existir: de identidade ou de algum recurso.</summary>
@@ -85,7 +88,7 @@ public sealed class RegisterClientHandler(IClientRegistry clients, ScopeResolver
             return Result.Failure<ClientSummary>(branding.Error);
         }
 
-        var client = created.Value.WithBranding(branding.Value).WithThirdParty(command.IsThirdParty);
+        var client = created.Value.WithBranding(branding.Value).WithThirdParty(command.IsThirdParty).WithRequiresMfa(command.RequiresMfa);
         var scopeError = await ClientScopes.ValidateAsync(scopeResolver, client, cancellationToken);
         if (scopeError is not null)
         {
@@ -113,7 +116,8 @@ public sealed record UpdateClientCommand(
     string? NewSecret,
     string? LogoUri = null,
     string? Color = null,
-    bool IsThirdParty = false);
+    bool IsThirdParty = false,
+    bool RequiresMfa = false);
 
 /// <summary>Altera um app (IDP-8). Vale na proxima autorizacao, sem reiniciar o provedor.</summary>
 public sealed class UpdateClientHandler(IClientRegistry clients, ScopeResolver scopeResolver)
@@ -141,7 +145,7 @@ public sealed class UpdateClientHandler(IClientRegistry clients, ScopeResolver s
             return Result.Failure<ClientSummary>(branding.Error);
         }
 
-        var client = updated.Value.WithBranding(branding.Value).WithThirdParty(command.IsThirdParty);
+        var client = updated.Value.WithBranding(branding.Value).WithThirdParty(command.IsThirdParty).WithRequiresMfa(command.RequiresMfa);
         var scopeError = await ClientScopes.ValidateAsync(scopeResolver, client, cancellationToken);
         if (scopeError is not null)
         {

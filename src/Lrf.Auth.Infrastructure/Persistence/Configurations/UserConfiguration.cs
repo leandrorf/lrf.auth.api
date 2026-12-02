@@ -45,6 +45,19 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(User.SecurityStampLength)
             .IsRequired();
 
+        // MFA-2 (ADR-0022 do expense.tracking): segredo TOTP cifrado pelo Data Protection e hashes dos codigos de recuperacao.
+        builder.Property(u => u.MfaSecretProtected).HasColumnName("mfa_secret").HasMaxLength(1024);
+        builder.Property(u => u.PendingMfaSecretProtected).HasColumnName("mfa_pending_secret").HasMaxLength(1024);
+        builder.Property(u => u.MfaEnabledAtUtc)
+            .HasColumnName("mfa_enabled_at_utc")
+            .HasConversion(
+                v => v.HasValue ? v.Value.UtcDateTime : (DateTime?)null,
+                v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : null);
+        builder.Property(u => u.MfaLastUsedStep).HasColumnName("mfa_last_used_step");
+        builder.Property(u => u.RecoveryCodeHashes).HasColumnName("mfa_recovery_codes").HasMaxLength(1024);
+        builder.Ignore(u => u.IsMfaEnabled);
+        builder.Ignore(u => u.RecoveryCodesLeft);
+
         builder.Property(u => u.CreatedAtUtc).HasColumnName("created_at_utc").HasConversion(utc).IsRequired();
         builder.Property(u => u.UpdatedAtUtc).HasColumnName("updated_at_utc").HasConversion(utc).IsRequired();
     }

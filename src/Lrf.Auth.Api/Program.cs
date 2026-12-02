@@ -43,6 +43,7 @@ app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapAccountEndpoints();
+app.MapMfaEndpoints();
 app.MapPasswordResetEndpoints();
 app.MapOAuthEndpoints();
 app.MapAdminEndpoints();

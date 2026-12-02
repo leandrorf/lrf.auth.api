@@ -184,13 +184,13 @@ public static class AccountPages
         return contrastWithDark >= contrastWithWhite ? "#0f172a" : "#ffffff";
     }
 
-    private static string Hidden(string name, string value) =>
+    internal static string Hidden(string name, string value) =>
         $"""<input type="hidden" name="{Encode(name)}" value="{Encode(value)}" />""";
 
-    private static string ErrorBlock(string? error) =>
+    internal static string ErrorBlock(string? error) =>
         error is null ? string.Empty : $"""<p class="error" role="alert">{Encode(error)}</p>""";
 
-    private static string Encode(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
+    internal static string Encode(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 
     // A cor ja foi validada como #rrggbb no cadastro, entao entra no CSS sem risco de injecao.
     private static string AppStyle(AppBranding? app) =>
@@ -198,7 +198,7 @@ public static class AccountPages
             ? $"    button, button:hover {{ background: {color}; color: {ContrastText(color)}; }}"
             : string.Empty;
 
-    private static string Layout(string title, AppBranding? app, string body) => $$"""
+    internal static string Layout(string title, AppBranding? app, string body) => $$"""
         <!doctype html>
         <html lang="pt-br">
         <head>
@@ -229,6 +229,11 @@ public static class AccountPages
             .scopes li { margin: .4rem 0; }
             .scopes small { color: #94a3b8; }
             button.secondary, button.secondary:hover { background: transparent; color: #e2e8f0; border: 1px solid #334155; margin-top: .5rem; }
+            .ok { background: #14532d; color: #bbf7d0; padding: .6rem .7rem; border-radius: 8px; font-size: .85rem; }
+            .qr { background: #ffffff; padding: .5rem; border-radius: 8px; width: 220px; margin: .5rem auto; }
+            .qr svg { display: block; width: 100%; height: auto; }
+            code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .05em; }
+            .codes { columns: 2; padding-left: 1.1rem; }
         {{AppStyle(app)}}
           </style>
         </head>

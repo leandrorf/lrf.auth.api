@@ -35,6 +35,11 @@ public static class DependencyInjection
 
         services.AddScoped<RegisterUserHandler>();
         services.AddScoped<AuthenticateUserHandler>();
+        // MFA (ADR-0022 do expense.tracking): segundo fator por TOTP.
+        services.AddScoped<Application.Authentication.ISecretProtector, DataProtectionSecretProtector>();
+        services.AddScoped<Application.Authentication.IMfaChallenges, DataProtectionMfaChallenges>();
+        services.AddScoped<Application.Authentication.VerifyMfaHandler>();
+        services.AddScoped<Application.Authentication.MfaSettingsHandler>();
 
         // IDP-14: recuperacao de senha por e-mail.
         var smtp = configuration.GetSection(Mail.SmtpOptions.SectionName).Get<Mail.SmtpOptions>() ?? new Mail.SmtpOptions();

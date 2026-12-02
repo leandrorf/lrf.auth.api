@@ -80,6 +80,7 @@ public sealed partial class Client
         {
             Branding = branding,
             IsThirdParty = IsThirdParty,
+            RequiresMfa = RequiresMfa,
         };
 
     /// <summary>
@@ -93,6 +94,21 @@ public sealed partial class Client
         {
             Branding = Branding,
             IsThirdParty = isThirdParty,
+            RequiresMfa = RequiresMfa,
+        };
+
+    /// <summary>
+    /// MFA-8 (ADR-0022 do expense.tracking): o app so recebe codigo de quem entrou com o segundo fator. Quem nao tem o MFA
+    /// ligado ve a tela que manda liga-lo; quem tem e entrou so com a senha (sessao antiga) entra de novo.
+    /// </summary>
+    public bool RequiresMfa { get; private init; }
+
+    public Client WithRequiresMfa(bool requiresMfa) =>
+        new(ClientId, Type, DisplayName, RedirectUris, PostLogoutRedirectUris, GrantTypes, AllowedScopes, IsActive)
+        {
+            Branding = Branding,
+            IsThirdParty = IsThirdParty,
+            RequiresMfa = requiresMfa,
         };
 
     /// <summary>
@@ -202,7 +218,7 @@ public sealed partial class Client
     {
         var updated = Create(ClientId, Type, displayName, redirectUris, postLogoutRedirectUris, grantTypes, allowedScopes,
             newSecret, secretAlreadyStored: Type == ClientType.Confidential);
-        return updated.IsSuccess ? updated.Value.WithActive(IsActive).WithBranding(Branding).WithThirdParty(IsThirdParty) : updated;
+        return updated.IsSuccess ? updated.Value.WithActive(IsActive).WithBranding(Branding).WithThirdParty(IsThirdParty).WithRequiresMfa(RequiresMfa) : updated;
     }
 
     /// <summary>Ativa ou desativa (IDP-8). Desativado, o app nao recebe codigo nem token, e sai do CORS.</summary>
@@ -211,6 +227,7 @@ public sealed partial class Client
         {
             Branding = Branding,
             IsThirdParty = IsThirdParty,
+            RequiresMfa = RequiresMfa,
         };
 
     /// <summary>Reconstrucao a partir do que ja foi validado e gravado (adaptador de persistencia).</summary>
