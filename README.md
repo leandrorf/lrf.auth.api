@@ -32,7 +32,10 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `/oauth/logout` | Logout OIDC (`end_session`): fecha a sessão e volta ao `post_logout_redirect_uri` cadastrado do app |
 | `GET/POST /account/login` | Tela de login; o POST abre a sessão e volta ao `returnUrl` (com o segundo fator ligado, pede o código antes) |
 | `POST /account/login/mfa` | Segundo passo do login: o código do app autenticador ou um código de recuperação |
-| `GET /account/security` | Segurança da conta: ligar (QR code e códigos de recuperação) e desligar a verificação em duas etapas |
+| `GET /account/security` | Segurança da conta: ligar (QR code e códigos de recuperação) e desligar a verificação em duas etapas; cadastrar e remover passkeys |
+| `POST /account/login/passkey/options`, `POST /account/login/passkey` | Login com passkey (WebAuthn), sem e-mail nem senha; chamados pelo botão "Entrar com passkey" |
+| `POST /account/security/passkeys/options`, `POST /account/security/passkeys` | Cadastro de passkey pela tela de segurança (pede a senha de novo) |
+| `POST /account/security/passkeys/{id}/remove` | Remove uma passkey da conta |
 | `GET/POST /account/register` | Tela de cadastro; o POST cria a conta, abre a sessão e volta ao `returnUrl` |
 | `POST /account/logout` | Encerra a sessão do provedor |
 | `GET/POST /account/forgot-password` | "Esqueci a senha": manda por e-mail um link de redefinição, se a conta existir |
@@ -100,6 +103,15 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
     tokens caem, e um e-mail avisa. Redefinir a senha não desliga o segundo fator.
   - Os tokens levam `amr` (RFC 8176): `["pwd"]`, ou `["pwd","mfa","otp"]` com o código do app (`["pwd","mfa"]` com um de
     recuperação).
+- **Passkeys (WebAuthn):** opcionais por conta, cadastradas em `/account/security` (até 10).
+  - Cadastrar pede a senha de novo (senha errada conta para o bloqueio). A passkey é detectável e exige a verificação no
+    aparelho (digital, rosto ou PIN); a atestação é `none`. O banco guarda só a chave pública.
+  - Login: "Entrar com passkey" na tela de login, sem digitar o e-mail. A passkey vale como os dois fatores: o código do
+    app não é pedido, e os tokens levam `amr` `["hwk","mfa"]` (`["swk","mfa"]` para passkey sincronizada). Apps com
+    MFA obrigatório aceitam. Conta bloqueada não entra; o login certo zera o contador.
+  - Segurança: a origem e o RP ID são conferidos (uma página falsa em outro domínio não usa a passkey); contador de
+    assinaturas que não avança é recusado (clone). O estado da cerimônia vai cifrado pelo Data Protection e vale 5 minutos.
+  - Cadastrar e remover avisam por e-mail; remover troca o carimbo de segurança (as outras sessões caem).
 - **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
   parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
   de requisições da IDP-12 reduz esse risco.
@@ -171,11 +183,14 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `Keys__SigningKeyId` | não | `kid` da chave. Vazio: derivado da chave pública. |
 | `Keys__EncryptionKey` | fora de Development | 32 bytes em base64, que cifram códigos de autorização e refresh tokens. |
 | `Session__LifetimeHours` | não (`8`) | Validade da sessão sem uso, em horas. |
-| `RateLimiting__Login__PermitLimit` | não (`30`) | `POST /account/login` por IP por janela (`RateLimiting__Login__WindowSeconds`, padrão 60). |
+| `RateLimiting__Login__PermitLimit` | não (`30`) | `POST /account/login` (e `/account/login/mfa` e `/account/login/passkey`) por IP por janela (`RateLimiting__Login__WindowSeconds`, padrão 60). |
 | `RateLimiting__Register__PermitLimit` | não (`10`) | `POST /account/register` por IP por janela. |
 | `RateLimiting__Token__PermitLimit` | não (`120`) | `POST /oauth/token` por IP por janela. |
 | `RateLimiting__PasswordReset__PermitLimit` | não (`5`) | `POST /account/forgot-password` por IP por janela. `0` desliga qualquer um dos limites. |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0` | atrás de proxy | IPs ou redes CIDR dos proxies reversos confiáveis. O `X-Forwarded-For` deles vira o IP do cliente, que o limite de requisições usa. Sem a lista, o cabeçalho é ignorado e o IP é o da conexão. |
+| `Passkeys__RpId` | não | Domínio das passkeys (RP ID). Vazio: o host do `Server__Issuer`. Trocar invalida as passkeys cadastradas. |
+| `Passkeys__Origins__0` | não | Origens aceitas nas cerimônias (ex.: `https://auth.exemplo.com`). Vazio: a origem do `Server__Issuer`. |
+| `Passkeys__RpName` | não (`lrf.auth`) | Nome mostrado pelo aparelho ao criar a passkey. |
 | `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. |
 | `Smtp__Port`, `Smtp__From`, `Smtp__User`, `Smtp__Password`, `Smtp__UseTls` | não | Porta (`25`), remetente, credenciais e STARTTLS (`false`). |
 

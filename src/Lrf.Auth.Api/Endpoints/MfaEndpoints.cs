@@ -60,7 +60,9 @@ public static class MfaEndpoints
         });
 
         // MFA-3: tela de seguranca (precisa da sessao: sem ela, o login volta para ca).
-        group.MapGet("/security", async (HttpContext http, IAntiforgery antiforgery, MfaSettingsHandler handler, CancellationToken cancellationToken) =>
+        group.MapGet("/security", async (
+            HttpContext http, IAntiforgery antiforgery, MfaSettingsHandler handler, PasskeySettingsHandler passkeys, string? passkey,
+            CancellationToken cancellationToken) =>
         {
             if (UserId(http) is not { } userId)
             {
@@ -76,7 +78,8 @@ public static class MfaEndpoints
             var tokens = antiforgery.GetAndStoreTokens(http);
             return AccountEndpoints.Html(MfaPages.Security(
                 http.User.FindFirstValue(AccountEndpoints.NameClaim) ?? string.Empty, status.Value.Enabled, status.Value.RecoveryCodesLeft,
-                tokens.FormFieldName, tokens.RequestToken!));
+                tokens.FormFieldName, tokens.RequestToken!, message: passkey == "added" ? "Passkey cadastrada." : null,
+                passkeys: await passkeys.ListAsync(userId, cancellationToken)));
         });
 
         group.MapPost("/security/mfa/setup", async (
@@ -153,10 +156,10 @@ public static class MfaEndpoints
         return app;
     }
 
-    private static Guid? UserId(HttpContext http) =>
+    internal static Guid? UserId(HttpContext http) =>
         http.User.Identity?.IsAuthenticated == true && Guid.TryParse(http.User.FindFirstValue(AccountEndpoints.SubjectClaim), out var id) ? id : null;
 
-    private static async Task<(Guid? UserId, IResult? Rejection)> SignedInFormAsync(
+    internal static async Task<(Guid? UserId, IResult? Rejection)> SignedInFormAsync(
         HttpContext http, IAntiforgery antiforgery, CancellationToken cancellationToken)
     {
         if (UserId(http) is not { } userId)
@@ -168,15 +171,17 @@ public static class MfaEndpoints
         return form is null ? (null, rejection) : (userId, null);
     }
 
-    private static async Task<IResult> SecurityPageAsync(
+    internal static async Task<IResult> SecurityPageAsync(
         HttpContext http, MfaSettingsHandler handler, AntiforgeryTokenSet tokens, string? message = null, string? error = null,
         int status = StatusCodes.Status200OK, CancellationToken cancellationToken = default)
     {
-        var current = await handler.StatusAsync(UserId(http)!.Value, cancellationToken);
+        var userId = UserId(http)!.Value;
+        var current = await handler.StatusAsync(userId, cancellationToken);
+        var passkeys = await http.RequestServices.GetRequiredService<PasskeySettingsHandler>().ListAsync(userId, cancellationToken);
         return AccountEndpoints.Html(
             MfaPages.Security(
                 http.User.FindFirstValue(AccountEndpoints.NameClaim) ?? string.Empty, current.IsSuccess && current.Value.Enabled,
-                current.IsSuccess ? current.Value.RecoveryCodesLeft : 0, tokens.FormFieldName, tokens.RequestToken!, message, error),
+                current.IsSuccess ? current.Value.RecoveryCodesLeft : 0, tokens.FormFieldName, tokens.RequestToken!, message, error, passkeys),
             status);
     }
 }

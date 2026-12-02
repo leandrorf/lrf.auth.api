@@ -36,6 +36,17 @@ public static class AuthMethods
     public static readonly IReadOnlyList<string> PasswordOnly = [Password];
     public static readonly IReadOnlyList<string> PasswordAndTotp = [Password, Mfa, Otp];
     public static readonly IReadOnlyList<string> PasswordAndRecoveryCode = [Password, Mfa];
+
+    /// <summary>PKY-4: chave guardada no aparelho (passkey que nao sincroniza).</summary>
+    public const string HardwareKey = "hwk";
+
+    /// <summary>PKY-4: chave em software (passkey sincronizada por um gerenciador de senhas).</summary>
+    public const string SoftwareKey = "swk";
+
+    /// <summary>PKY-4: a passkey pede a biometria ou o PIN do aparelho: posse + verificacao = os dois fatores.</summary>
+    public static readonly IReadOnlyList<string> DevicePasskey = [HardwareKey, Mfa];
+
+    public static readonly IReadOnlyList<string> SyncedPasskey = [SoftwareKey, Mfa];
 }
 
 public static class MfaErrors

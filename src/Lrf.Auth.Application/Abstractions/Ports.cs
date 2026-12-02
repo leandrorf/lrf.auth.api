@@ -14,6 +14,20 @@ public interface IUserRepository
     Task AddAsync(User user, CancellationToken cancellationToken);
 }
 
+/// <summary>PKY-2: passkeys das contas. Implementado por um adaptador de infraestrutura.</summary>
+public interface IPasskeyRepository
+{
+    Task<IReadOnlyList<Passkey>> ListByUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<Passkey?> GetByCredentialIdAsync(byte[] credentialId, CancellationToken cancellationToken);
+
+    Task<bool> AnyAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task AddAsync(Passkey passkey, CancellationToken cancellationToken);
+
+    void Remove(Passkey passkey);
+}
+
 /// <summary>Confirma as alteracoes acumuladas na unidade de trabalho atual.</summary>
 public interface IUnitOfWork
 {

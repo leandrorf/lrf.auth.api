@@ -20,6 +20,8 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
 {
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<Passkey> Passkeys => Set<Passkey>();
+
     public DbSet<ApiResource> ApiResources => Set<ApiResource>();
 
     public DbSet<ApiScope> ApiScopes => Set<ApiScope>();

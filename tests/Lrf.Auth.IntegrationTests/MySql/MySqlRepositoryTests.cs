@@ -110,4 +110,31 @@ public sealed class MySqlRepositoryTests(MySqlDatabase database) : IClassFixture
         Assert.InRange(user.LockoutEndUtc.Value, before.AddMinutes(15).AddSeconds(-5), DateTimeOffset.UtcNow.AddMinutes(15).AddSeconds(5));
         Assert.Equal(TimeSpan.Zero, user.LockoutEndUtc.Value.Offset);
     }
+
+    /// <summary>PKY-2: o id da credencial (varbinary) e achado por igualdade de bytes, e e unico no banco.</summary>
+    [MySqlFact]
+    public async Task Passkey_IsFoundByCredentialId_AndTheIdIsUnique()
+    {
+        var email = $"pk-{_id}@example.test";
+        var registered = await InContextAsync(db => new RegisterUserHandler(new UserRepository(db), new AspNetPasswordHasher(), new UnitOfWork(db), TimeProvider.System)
+            .HandleAsync(new RegisterUserCommand(email, "Correct-horse-1", null), default));
+        var credentialId = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        Lrf.Auth.Domain.Users.Passkey NewPasskey() => Lrf.Auth.Domain.Users.Passkey.Create(
+            registered.Value.UserId, credentialId, [1, 2, 3], 0, "Celular", backupEligible: true, backedUp: true, DateTimeOffset.UtcNow).Value;
+
+        await InContextAsync(async db =>
+        {
+            await new PasskeyRepository(db).AddAsync(NewPasskey(), default);
+            return await db.SaveChangesAsync();
+        });
+
+        var found = await InContextAsync(db => new PasskeyRepository(db).GetByCredentialIdAsync([.. credentialId], default));
+        Assert.Equal(registered.Value.UserId, found!.UserId);
+        Assert.Null(await InContextAsync(db => new PasskeyRepository(db).GetByCredentialIdAsync([9, 9, 9], default)));
+        await Assert.ThrowsAsync<DbUpdateException>(() => InContextAsync(async db =>
+        {
+            await new PasskeyRepository(db).AddAsync(NewPasskey(), default);
+            return await db.SaveChangesAsync();
+        }));
+    }
 }

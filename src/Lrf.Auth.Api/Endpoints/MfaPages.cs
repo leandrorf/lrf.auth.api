@@ -1,3 +1,4 @@
+using Lrf.Auth.Application.Authentication;
 using QRCoder;
 using static Lrf.Auth.Api.Endpoints.AccountPages;
 
@@ -30,13 +31,15 @@ public static class MfaPages
 
     /// <summary>MFA-3: a situacao do segundo fator, com o botao de ligar ou o formulario de desligar.</summary>
     public static string Security(
-        string displayName, bool enabled, int recoveryCodesLeft, string antiforgeryField, string antiforgeryToken, string? message = null, string? error = null) =>
+        string displayName, bool enabled, int recoveryCodesLeft, string antiforgeryField, string antiforgeryToken, string? message = null, string? error = null,
+        IReadOnlyList<PasskeyInfo>? passkeys = null) =>
         Layout("Segurança da conta", null, $"""
             <h1>Segurança da conta</h1>
             <p>Conectado como <strong>{Encode(displayName)}</strong>.</p>
             {(message is null ? string.Empty : $"""<p class="ok" role="status">{Encode(message)}</p>""")}
             {ErrorBlock(error)}
             {(enabled ? Disable(recoveryCodesLeft, antiforgeryField, antiforgeryToken) : Enable(antiforgeryField, antiforgeryToken))}
+            {PasskeyPages.SecuritySection(passkeys ?? [], antiforgeryField, antiforgeryToken)}
             """);
 
     private static string Enable(string antiforgeryField, string antiforgeryToken) => $"""
@@ -94,7 +97,7 @@ public static class MfaPages
         Layout("Verificação em duas etapas obrigatória", null, $"""
             <h1>Verificação em duas etapas obrigatória</h1>
             <p role="alert">O app <strong>{Encode(appName)}</strong> só aceita quem entra com a verificação em duas etapas.</p>
-            <p>Ligue a verificação na sua conta e volte ao app para entrar de novo.</p>
+            <p>Ligue a verificação em duas etapas ou cadastre uma passkey na sua conta e volte ao app para entrar de novo.</p>
             <p class="alt"><a id="mfa-required-setup" href="{SecurityPath}">Ligar a verificação em duas etapas</a></p>
             """);
 

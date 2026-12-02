@@ -40,6 +40,13 @@ public static class DependencyInjection
         services.AddScoped<Application.Authentication.IMfaChallenges, DataProtectionMfaChallenges>();
         services.AddScoped<Application.Authentication.VerifyMfaHandler>();
         services.AddScoped<Application.Authentication.MfaSettingsHandler>();
+        // PKY (ADR-0026 do expense.tracking): passkeys (WebAuthn) com o Fido2NetLib.
+        services.AddSingleton<Fido2NetLib.IFido2>(_ => new Fido2NetLib.Fido2(PasskeySettings.Resolve(configuration), metadataService: null));
+        services.AddScoped<IPasskeyRepository, PasskeyRepository>();
+        services.AddScoped<IPasskeyCeremonies, Fido2PasskeyCeremonies>();
+        services.AddScoped<IPasskeyStates, DataProtectionPasskeyStates>();
+        services.AddScoped<PasskeySettingsHandler>();
+        services.AddScoped<PasskeyLoginHandler>();
 
         // IDP-14: recuperacao de senha por e-mail.
         var smtp = configuration.GetSection(Mail.SmtpOptions.SectionName).Get<Mail.SmtpOptions>() ?? new Mail.SmtpOptions();
