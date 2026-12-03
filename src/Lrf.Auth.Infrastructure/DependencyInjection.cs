@@ -64,6 +64,12 @@ public static class DependencyInjection
             services.AddSingleton<IEmailSender, Mail.SmtpEmailSender>();
         }
 
+        // BETA-6 (ADR-0031 do budgetplus.api): excluir a propria conta, com o registro das exclusoes para a restauracao.
+        services.AddSingleton(configuration.GetSection(Erasure.ErasureOptions.SectionName).Get<Erasure.ErasureOptions>() ?? new Erasure.ErasureOptions());
+        services.AddSingleton<IErasureLog, Erasure.FileErasureLog>();
+        services.AddScoped<IUserErasure, UserErasure>();
+        services.AddScoped<DeleteAccountHandler>();
+
         services.AddScoped<IPasswordResetTokens, DataProtectionPasswordResetTokens>();
         services.AddScoped<RequestPasswordResetHandler>();
         services.AddScoped<ResetPasswordHandler>();

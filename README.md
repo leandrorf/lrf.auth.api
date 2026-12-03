@@ -41,6 +41,8 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
 | `GET/POST /account/forgot-password` | "Esqueci a senha": manda por e-mail um link de redefinição, se a conta existir |
 | `GET/POST /account/reset-password?token=` | Escolhe a senha nova pelo link do e-mail |
 | `GET /account/me` | Dados da sessão atual (`sub`, `email`, `name`); 401 sem sessão |
+| `GET/POST /account/delete` | Exclusão da própria conta (pede login de no máximo 10 minutos); `client_id` e `post_logout_redirect_uri` levam de volta ao app |
+| `POST /account/delete/reauthenticate` | Encerra a sessão e manda ao login, que volta para a exclusão |
 | `DELETE /admin/users/{id}/mfa` | Desliga o segundo fator de quem perdeu o celular e os códigos (escopo `auth.admin`) |
 | `/health/live`, `/health/ready` | Vivacidade e prontidão (a prontidão checa o banco) |
 
@@ -50,10 +52,12 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   - `sub`: o id da conta, ou o `client_id` no client credentials;
   - `client_id`;
   - `scope`: uma string única separada por espaço;
-  - `aud`: as audiências dos recursos dos escopos concedidos.
+  - `aud`: as audiências dos recursos dos escopos concedidos;
+  - `auth_time`: a hora do login, em segundos Unix (RFC 9068). A renovação pelo refresh token mantém a hora do
+    login; só entrar de novo a muda. Uma API pode exigir login recente antes de algo irreversível.
 
   Nome e e-mail não vão no access token.
-- **`id_token`:** para o app (`aud` = `client_id`), com `nonce`. Leva `name` com o escopo `profile` e
+- **`id_token`:** para o app (`aud` = `client_id`), com `nonce` e `auth_time`. Leva `name` com o escopo `profile` e
   `email` com o escopo `email`.
 - **Refresh token:** só com `offline_access`, válido por 14 dias. A rotação é estrita: cada uso devolve um
   par novo e o refresh token usado deixa de valer na hora. Na renovação, as audiências e os dados da pessoa
@@ -116,6 +120,15 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracki
   maiúsculas e minúsculas. Os outros recebem `403` com `code: registration.not_invited` (na tela, a mesma mensagem), e
   a resposta não diz quem está na lista; fora dela, a resposta é a mesma exista a conta ou não. A tela de cadastro avisa
   que é só para convidados. As contas do bootstrap declarativo não passam pela lista. Sem a lista, o cadastro é aberto.
+- **Excluir a conta:** em `/account/delete`, com link na tela de segurança.
+  - Exige login de no máximo 10 minutos; senão, a tela pede para entrar de novo (senha ou passkey, e o segundo fator se
+    estiver ligado). Sessões abertas antes da 1.6.0 não têm a hora do login e também pedem.
+  - A confirmação apaga a conta de verdade: usuário, passkeys, tokens e autorizações. A sessão acaba e um e-mail confirma.
+  - O provedor não sabe o que cada app guarda. O app apaga os dados dele antes e manda a pessoa para
+    `/account/delete?client_id=…&post_logout_redirect_uri=…`, um endereço já cadastrado no app, para onde ela volta no
+    fim. Um endereço que o app não cadastrou é ignorado (sem open redirect), e a tela de "conta excluída" fica no provedor.
+  - Com `Erasure__LogPath`, cada exclusão vira uma linha no arquivo (`<id> <data UTC>`, sem e-mail). Restaurado um
+    backup do banco, rode `erase <id>` para cada id do arquivo (veja "Rodar com Docker").
 - **Respostas de login errado:** e-mail inexistente e senha errada dão a mesma resposta, com tempo
   parecido. Isso não vale para a mensagem de conta bloqueada: ela revela que a conta existe. O limite
   de requisições da IDP-12 reduz esse risco.
@@ -197,6 +210,7 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `Passkeys__RpName` | não (`lrf.auth`) | Nome mostrado pelo aparelho ao criar a passkey. |
 | `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. |
 | `Smtp__Port`, `Smtp__From`, `Smtp__User`, `Smtp__Password`, `Smtp__UseTls` | não | Porta (`25`), remetente, credenciais e STARTTLS (`false`). |
+| `Erasure__LogPath` | não | Arquivo, fora do banco, com uma linha por conta excluída (`<id> <data UTC>`), para reaplicar as exclusões depois de restaurar um backup. Vazio: nada é registrado. |
 | `Registration__AllowedEmails` | não | Cadastro só por convite: os e-mails que podem criar conta, separados por vírgula (ou `Registration__AllowedEmails__0`, `__1`…). Vazio: cadastro aberto. Um e-mail inválido na lista impede a subida. |
 
 Estourado o limite, a resposta é `429` com `Retry-After`. Ele complementa o bloqueio por conta: o bloqueio
@@ -256,6 +270,18 @@ services:
       Keys__EncryptionKey: ${AUTH_ENCRYPTION_KEY}
     ports:
       - "5080:8080"
+```
+
+### Excluir uma conta pela linha de comando
+
+`erase <id>` roda a mesma exclusão da tela, sem e-mail e sem registrar de novo, e termina sem subir o servidor. Serve
+para reaplicar as exclusões depois de restaurar um backup. Conta que não existe termina bem (código 0); um id inválido
+termina com código 2.
+
+```bash
+docker compose run --rm auth erase 3f2c9a8e-0000-0000-0000-000000000000
+# restaurado um backup, para cada id do Erasure__LogPath:
+cut -d' ' -f1 erasures.log | xargs -n1 docker compose run --rm auth erase
 ```
 
 ### Cadastrar um app
