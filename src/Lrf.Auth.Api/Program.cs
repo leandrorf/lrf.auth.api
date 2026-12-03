@@ -4,6 +4,10 @@ using Lrf.Auth.Infrastructure;
 using Lrf.Auth.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
+// BETA-6 (ADR-0031 do budgetplus.api): "erase <id>" apaga uma conta e termina, sem subir o servidor. A restauracao de um
+// backup roda o comando para cada id do registro de exclusoes (Erasure:LogPath).
+var eraseUserId = EraseCommand.Parse(ref args);
+
 var builder = WebApplication.CreateBuilder(args);
 builder.AddStructuredLogging();
 builder.AddTelemetry();
@@ -26,6 +30,12 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
+if (eraseUserId is not null)
+{
+    await InitializeDatabaseAsync(app);
+    return await EraseCommand.RunAsync(app.Services, eraseUserId, Console.Out);
+}
+
 // Primeiro: o IP real do cliente (atras de proxy) e os cabecalhos de seguranca valem para tudo que vem depois.
 app.UseHttpHardening();
 app.UseCorrelationId();
@@ -46,6 +56,7 @@ app.MapAccountEndpoints();
 app.MapMfaEndpoints();
 app.MapPasskeyEndpoints();
 app.MapPasswordResetEndpoints();
+app.MapAccountDeletionEndpoints();
 app.MapOAuthEndpoints();
 app.MapAdminEndpoints();
 
@@ -53,6 +64,7 @@ await InitializeDatabaseAsync(app);
 await app.RunBootstrapAsync();
 
 app.Run();
+return 0;
 
 static async Task InitializeDatabaseAsync(WebApplication app)
 {

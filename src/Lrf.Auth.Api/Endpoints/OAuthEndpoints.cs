@@ -158,6 +158,13 @@ public static class OAuthEndpoints
         // MFA-5 (RFC 8176): como a pessoa entrou nesta sessao (pwd; com o segundo fator, tambem mfa e otp).
         var methods = session.Principal!.FindAll(AccountEndpoints.AuthMethodClaim).Select(c => c.Value).Distinct().ToImmutableArray();
         identity.SetClaims(Claims.AuthenticationMethodReference, methods.IsEmpty ? ["pwd"] : methods);
+        // BETA-6 (RFC 9068): a hora do login vai ao token, para uma API exigir login recente antes de algo irreversivel.
+        // A renovacao pelo refresh token mantem a hora do login, que nao muda sem entrar de novo.
+        if (AccountEndpoints.AuthTime(session.Principal) is { } authTime)
+        {
+            identity.SetClaim(Claims.AuthenticationTime, authTime.ToUnixTimeSeconds());
+        }
+
         identity.SetScopes(grant.Value.Scopes);
         identity.SetResources(grant.Value.Audiences);
         identity.SetDestinations(Destinations);
@@ -360,6 +367,7 @@ public static class OAuthEndpoints
         Claims.Subject => [OpenIddictConstants.Destinations.AccessToken, OpenIddictConstants.Destinations.IdentityToken],
         Claims.ClientId => [OpenIddictConstants.Destinations.AccessToken],
         Claims.AuthenticationMethodReference => [OpenIddictConstants.Destinations.AccessToken, OpenIddictConstants.Destinations.IdentityToken],
+        Claims.AuthenticationTime => [OpenIddictConstants.Destinations.AccessToken, OpenIddictConstants.Destinations.IdentityToken],
         Claims.Name when claim.Subject?.HasScope(Scopes.Profile) == true => [OpenIddictConstants.Destinations.IdentityToken],
         Claims.Email when claim.Subject?.HasScope(Scopes.Email) == true => [OpenIddictConstants.Destinations.IdentityToken],
         _ => [],

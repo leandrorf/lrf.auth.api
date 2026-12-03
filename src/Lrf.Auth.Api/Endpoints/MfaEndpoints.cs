@@ -127,7 +127,7 @@ public static class MfaEndpoints
             }
 
             // O carimbo mudou: esta sessao continua, com o carimbo novo (as outras caem).
-            await AccountEndpoints.SignInAsync(http, confirmed.Value.User);
+            await AccountEndpoints.SignInAsync(http, confirmed.Value.User, keepAuthTime: true);
             return AccountEndpoints.Html(MfaPages.RecoveryCodes(confirmed.Value.RecoveryCodes));
         });
 
@@ -149,7 +149,7 @@ public static class MfaEndpoints
                     cancellationToken: cancellationToken);
             }
 
-            await AccountEndpoints.SignInAsync(http, disabled.Value);
+            await AccountEndpoints.SignInAsync(http, disabled.Value, keepAuthTime: true);
             return await SecurityPageAsync(http, handler, tokens, message: "Verificação em duas etapas desligada.", cancellationToken: cancellationToken);
         });
 

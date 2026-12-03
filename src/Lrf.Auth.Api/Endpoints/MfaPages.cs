@@ -40,6 +40,7 @@ public static class MfaPages
             {ErrorBlock(error)}
             {(enabled ? Disable(recoveryCodesLeft, antiforgeryField, antiforgeryToken) : Enable(antiforgeryField, antiforgeryToken))}
             {PasskeyPages.SecuritySection(passkeys ?? [], antiforgeryField, antiforgeryToken)}
+            {AccountDeletionPages.SecuritySection()}
             """);
 
     private static string Enable(string antiforgeryField, string antiforgeryToken) => $"""

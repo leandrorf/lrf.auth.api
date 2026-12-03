@@ -236,6 +236,11 @@ public static class AccountPages
             .qr svg { display: block; width: 100%; height: auto; }
             code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .05em; }
             .codes { columns: 2; padding-left: 1.1rem; }
+            h2 { font-size: 1rem; margin: 1.75rem 0 .5rem; }
+            .warn { background: #78350f; color: #fde68a; padding: .6rem .7rem; border-radius: 8px; font-size: .85rem; }
+            label.check { display: flex; gap: .5rem; align-items: flex-start; font-size: .85rem; color: #e2e8f0; }
+            label.check input { width: auto; margin: .15rem 0 0; }
+            button.danger, button.danger:hover { background: #dc2626; color: #ffffff; }
         {{AppStyle(app)}}
           </style>
         </head>

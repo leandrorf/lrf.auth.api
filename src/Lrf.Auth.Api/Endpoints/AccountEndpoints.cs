@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Lrf.Auth.Api.Setup;
 using Lrf.Auth.Application.Authentication;
@@ -32,6 +33,9 @@ public static class AccountEndpoints
 
     /// <summary>MFA-5: como a pessoa entrou (RFC 8176): <c>pwd</c>, e <c>mfa</c>/<c>otp</c> com o segundo fator.</summary>
     public const string AuthMethodClaim = "amr";
+
+    /// <summary>BETA-6: hora do login (segundos Unix, como no OIDC), que vai ao token para as exclusoes exigirem login recente.</summary>
+    public const string AuthTimeClaim = "auth_time";
 
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
@@ -224,14 +228,21 @@ public static class AccountEndpoints
         return (await http.Request.ReadFormAsync(cancellationToken), null);
     }
 
-    internal static Task SignInAsync(HttpContext http, AuthenticatedUser user)
+    /// <summary>
+    /// Abre (ou reabre) a sessao. <paramref name="keepAuthTime"/> e para quem so atualiza a sessao depois de mudar a conta
+    /// (ligar ou desligar o segundo fator): a hora do login continua a do login, nao a da mudanca.
+    /// </summary>
+    internal static Task SignInAsync(HttpContext http, AuthenticatedUser user, bool keepAuthTime = false)
     {
+        var now = http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+        var authTime = keepAuthTime && AuthTime(http.User) is { } kept ? kept : now;
         var identity = new ClaimsIdentity(
             [
                 new Claim(SubjectClaim, user.UserId.ToString()),
                 new Claim(NameClaim, user.DisplayName),
                 new Claim(EmailClaim, user.Email),
                 new Claim(SecurityStampClaim, user.SecurityStamp),
+                new Claim(AuthTimeClaim, authTime.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
                 .. (user.Methods ?? AuthMethods.PasswordOnly).Select(m => new Claim(AuthMethodClaim, m)),
             ],
             SessionSetup.Scheme,
@@ -240,6 +251,12 @@ public static class AccountEndpoints
 
         return http.SignInAsync(SessionSetup.Scheme, new ClaimsPrincipal(identity));
     }
+
+    /// <summary>A hora do login gravada na sessao; nula numa sessao aberta antes da 1.6.0.</summary>
+    internal static DateTimeOffset? AuthTime(ClaimsPrincipal principal) =>
+        long.TryParse(principal.FindFirstValue(AuthTimeClaim), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
 
     internal static IResult Html(string content, int statusCode = StatusCodes.Status200OK) =>
         Results.Content(content, AccountPages.ContentType, statusCode: statusCode);
