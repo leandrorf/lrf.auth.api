@@ -4,8 +4,8 @@ Provedor de identidade OAuth 2.0 / OpenID Connect para qualquer app. Cada app é
 cliente e cada API como recurso com a sua audiência; os usuários são únicos entre os apps (login único).
 
 As decisões de arquitetura estão na
-[ADR-0015 do expense.tracking](https://github.com/leandrorf/expense.tracking/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
-e o plano no épico IDP do [backlog](https://github.com/leandrorf/expense.tracking/blob/main/docs/backlog.md).
+[ADR-0015 do budgetplus.api](https://github.com/leandrorf/budgetplus.api/blob/main/docs/adr/0015-lrf-auth-api-provedor-de-identidade.md)
+e o plano no épico IDP do [backlog](https://github.com/leandrorf/budgetplus.api/blob/main/docs/backlog.md) (o `expense.tracking`, de onde vieram, está arquivado).
 
 > **Estado (IDP-8):** emite tokens (Authorization Code + PKCE, refresh com rotação, client credentials,
 > userinfo, revogação e logout OIDC). Apps e APIs são cadastrados pela API de administração ou pelo
