@@ -38,6 +38,17 @@ jobs:
       - name: Restore
         run: dotnet restore Lrf.Auth.slnx
 
+      # Pacote (direto ou transitivo) com vulnerabilidade conhecida reprova o CI. O restore so avisa, e o aviso
+      # passava; os alertas do Dependabot avisam tambem, mas fora do PR.
+      - name: Pacotes vulneraveis
+        run: |
+          out="$(dotnet list Lrf.Auth.slnx package --vulnerable --include-transitive)"
+          echo "$out"
+          if grep -qE '^\s+>' <<<"$out"; then
+            echo "::error::pacote com vulnerabilidade conhecida (veja a lista acima)"
+            exit 1
+          fi
+
       - name: Build
         run: dotnet build Lrf.Auth.slnx --configuration Release --no-restore
 
