@@ -16,7 +16,7 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/budgetplus.api
 - .NET 10, arquitetura hexagonal (`Domain`, `Application`, `Infrastructure`, `Api`).
 - [OpenIddict](https://documentation.openiddict.com/) 7 (Apache-2.0) para o protocolo, com os stores de
   EF Core.
-- MySQL 8 pelo provider da Oracle (`MySql.EntityFrameworkCore`). As migrations rodam na subida.
+- MySQL 8.4 LTS (testado no smoke test) pelo provider da Oracle (`MySql.EntityFrameworkCore`). As migrations rodam na subida.
 - OpenTelemetry (exportado quando `OTEL_EXPORTER_OTLP_ENDPOINT` está definido) e logs em JSON.
 
 ## Endpoints
@@ -255,7 +255,7 @@ Exemplo de `docker-compose.yml` de um app:
 ```yaml
 services:
   auth-db:
-    image: mysql:8.0
+    image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: lrf_auth
