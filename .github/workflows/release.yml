@@ -32,7 +32,7 @@ jobs:
       # Tag da imagem = versao sem o "v"; rotulos OCI de origem, versao e revisao.
       - name: Metadados
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/lrf.auth.api
           tags: type=semver,pattern={{version}}
