@@ -11,8 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup Label="OpenIddict (Apache-2.0, ADR-0015 do expense.tracking)">
-    <PackageVersion Include="OpenIddict.AspNetCore" Version="7.9.0" />
-    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.9.0" />
+    <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.1" />
+    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
   </ItemGroup>
 
   <ItemGroup Label="Entity Framework Core / MySQL">
