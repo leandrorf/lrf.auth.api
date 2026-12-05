@@ -130,13 +130,15 @@ public sealed partial class MfaFlowTests : IAsyncLifetime
         var again = await wrong.Content.ReadAsStringAsync();
         Assert.Contains("Codigo invalido", again);
 
-        var right = await CodeAsync(browser, again, NextCode(secret));
+        var code = NextCode(secret);
+        var right = await CodeAsync(browser, again, code);
         Assert.Equal((HttpStatusCode.Redirect, ReturnUrl), (right.StatusCode, right.Headers.Location!.OriginalString));
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/account/me")).StatusCode);
 
-        // O mesmo codigo nao entra de novo.
+        // O mesmo codigo nao entra de novo. Guardado numa variavel: calcular de novo pode cair no passo seguinte (a
+        // janela de 30 s vira no meio do teste) e dar um codigo ainda nao usado.
         var other = NewBrowser();
-        var replay = await CodeAsync(other, await (await PasswordAsync(other)).Content.ReadAsStringAsync(), NextCode(secret));
+        var replay = await CodeAsync(other, await (await PasswordAsync(other)).Content.ReadAsStringAsync(), code);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
     }
 
