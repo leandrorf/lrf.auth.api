@@ -1,4 +1,5 @@
 using Lrf.Auth.Application.Users;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Logging;
@@ -43,7 +44,8 @@ internal sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
             await client.AuthenticateAsync(options.User, options.Password ?? string.Empty, cancellationToken);
         }
 
-        await client.SendAsync(message, cancellationToken);
+        // MailKit 5: o envio recebe um pedido (SendRequest) com a mensagem, nao mais a mensagem direto.
+        await client.SendAsync(new SendRequest(message), cancellationToken);
         await client.DisconnectAsync(quit: true, cancellationToken);
     }
 }
