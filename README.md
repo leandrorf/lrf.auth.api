@@ -16,7 +16,8 @@ e o plano no épico IDP do [backlog](https://github.com/leandrorf/budgetplus.api
 - .NET 10, arquitetura hexagonal (`Domain`, `Application`, `Infrastructure`, `Api`).
 - [OpenIddict](https://documentation.openiddict.com/) 7 (Apache-2.0) para o protocolo, com os stores de
   EF Core.
-- MySQL 8.4 LTS (testado no smoke test) pelo provider da Oracle (`MySql.EntityFrameworkCore`). As migrations rodam na subida.
+- MySQL 8.4 LTS (testado no smoke test) pelo provider da Oracle (`MySql.EntityFrameworkCore`). As migrations rodam na subida, ou
+  num passo à parte com `migrate` (veja "Várias réplicas").
 - OpenTelemetry (exportado quando `OTEL_EXPORTER_OTLP_ENDPOINT` está definido) e logs em JSON.
 
 ## Endpoints
@@ -194,6 +195,7 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | Chave (variável de ambiente) | Obrigatória | Descrição |
 |---|---|---|
 | `ConnectionStrings__AuthDb` | sim | Connection string do MySQL. |
+| `Database__MigrateOnStartup` | não (`true`) | `false`: a subida não aplica migrations nem bootstrap, porque um passo à parte roda o `migrate` (veja "Várias réplicas"). |
 | `Server__Issuer` | sim | URL pública do provedor, que vai no `iss` dos tokens (ex.: `https://auth.exemplo.com`). |
 | `Server__RequireHttps` | não (`true`) | `false` só para rodar local sem TLS. |
 | `Keys__SigningKeyPem` | fora de Development | Chave RSA privada (2048 bits ou mais) em PEM, que assina os tokens. |
@@ -284,6 +286,24 @@ docker compose run --rm auth erase 3f2c9a8e-0000-0000-0000-000000000000
 cut -d' ' -f1 erasures.log | xargs -n1 docker compose run --rm auth erase
 ```
 
+### Várias réplicas
+
+Com uma réplica, o provedor aplica as migrations e o bootstrap ao subir. Com várias, as réplicas tentariam migrar e
+criar os mesmos clientes ao mesmo tempo. Por isso o estado do banco sai da subida, em três peças:
+
+- **`migrate`:** aplica as migrations e o bootstrap declarativo e termina, sem subir o servidor. Roda uma vez antes
+  da versão nova, como um Job do Kubernetes, com a mesma configuração das réplicas (inclusive o `Bootstrap__*`).
+- **`wait-migrations`:** espera o banco ficar sem migration pendente, por até 10 minutos, e termina. Sai com `1` se
+  o prazo acabar. Serve de init container das réplicas.
+- **`Database__MigrateOnStartup=false`:** com esta variável, as réplicas sobem sem aplicar migrations nem bootstrap.
+
+Uma mudança no bootstrap passa então a valer quando o `migrate` roda de novo, não quando uma réplica reinicia. O
+smoke do container (`tests/smoke`) sobe assim.
+
+```bash
+docker compose run --rm auth migrate
+```
+
 ### Cadastrar um app
 
 Há dois caminhos, com as mesmas regras e as mesmas validações:
@@ -302,7 +322,8 @@ Na subida, o provedor cria o que falta e reconcilia o que está declarado:
 - **Clientes:** valem como declarados (redirects, grants, escopos, ativo e o segredo, quando informado).
 - **Usuários:** são criados se o e-mail não existe. A senha de quem já existe não é trocada.
 
-Um erro de configuração impede a subida, com a lista do que está errado. Exemplo de compose:
+Um erro de configuração impede a subida (ou o `migrate`, com várias réplicas), com a lista do que está errado.
+Exemplo de compose:
 
 ```yaml
 environment:
