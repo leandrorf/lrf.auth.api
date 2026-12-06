@@ -8,6 +8,12 @@
 #   (espere http://localhost:5081/health/ready responder 200)
 #   bash tests/smoke/check.sh
 #   docker compose -f tests/smoke/docker-compose.yml down -v
+#
+# Modo "so migrar", como num cluster com varias replicas:
+# - auth-migrate aplica as migrations e o bootstrap e termina;
+# - auth-wait sobe junto e so termina quando nao ha migration pendente;
+# - o provedor so sobe depois dos dois terminarem com sucesso, e com Database__MigrateOnStartup=false.
+# Assim, os clientes que o check.sh e o contrato usam vem do bootstrap do migrate.
 services:
   db:
     image: mysql:8.4
@@ -32,15 +38,15 @@ services:
     ports:
       - "${LRF_AUTH_SMOKE_MAILPIT_PORT:-8026}:8025"
 
-  auth:
+  auth-migrate:
     build:
       context: ../..
+    image: lrf-auth-smoke
+    command: ["migrate"]
     depends_on:
       db:
         condition: service_healthy
-      mailpit:
-        condition: service_started
-    environment:
+    environment: &auth-env
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__AuthDb: "server=db;port=3306;database=lrf_auth;user=smoke;password=smoke;"
       Server__Issuer: http://localhost:5081
@@ -84,5 +90,29 @@ services:
       Bootstrap__Clients__other-spa__Scopes__1: other.read
       Bootstrap__Users__demo__Email: demo@smoke.test
       Bootstrap__Users__demo__Password: Smoke-password-1
+
+  auth-wait:
+    image: lrf-auth-smoke
+    command: ["wait-migrations"]
+    depends_on:
+      db:
+        condition: service_healthy
+      # So para a imagem existir: o build e do auth-migrate.
+      auth-migrate:
+        condition: service_started
+    environment: *auth-env
+
+  auth:
+    image: lrf-auth-smoke
+    depends_on:
+      auth-migrate:
+        condition: service_completed_successfully
+      auth-wait:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    environment:
+      <<: *auth-env
+      Database__MigrateOnStartup: "false"
     ports:
       - "5081:8080"

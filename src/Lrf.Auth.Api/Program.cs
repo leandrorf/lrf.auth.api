@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 // BETA-6 (ADR-0031 do budgetplus.api): "erase <id>" apaga uma conta e termina, sem subir o servidor. A restauracao de um
 // backup roda o comando para cada id do registro de exclusoes (Erasure:LogPath).
 var eraseUserId = EraseCommand.Parse(ref args);
+// Modo "so migrar" (MigrateCommand): "migrate" e "wait-migrations" cuidam do banco e terminam, tambem sem servidor.
+var migrateMode = MigrateCommand.Parse(ref args);
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddStructuredLogging();
@@ -29,6 +31,21 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+
+switch (migrateMode)
+{
+    case MigrateCommand.Mode.Apply:
+        await InitializeDatabaseAsync(app);
+        await app.RunBootstrapAsync();
+        app.Logger.LogInformation("Migrations e bootstrap aplicados.");
+        return 0;
+    case MigrateCommand.Mode.Wait:
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+            return await MigrateCommand.WaitAsync(db, app.Logger, TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(3));
+        }
+}
 
 if (eraseUserId is not null)
 {
@@ -60,8 +77,12 @@ app.MapAccountDeletionEndpoints();
 app.MapOAuthEndpoints();
 app.MapAdminEndpoints();
 
-await InitializeDatabaseAsync(app);
-await app.RunBootstrapAsync();
+// Com a migration num Job (Database:MigrateOnStartup=false), a subida nao mexe no esquema nem no bootstrap.
+if (app.Configuration.GetValue(MigrateCommand.OnStartupKey, true))
+{
+    await InitializeDatabaseAsync(app);
+    await app.RunBootstrapAsync();
+}
 
 app.Run();
 return 0;
