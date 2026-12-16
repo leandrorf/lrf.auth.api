@@ -25,9 +25,23 @@ public sealed class SmtpOptions
     public bool UseTls { get; set; }
 }
 
-internal sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
+internal sealed class SmtpEmailSender(SmtpOptions options, ILogger<SmtpEmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(string to, string subject, string textBody, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SendCoreAsync(to, subject, textBody, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Sem o destinatario no log (dado pessoal); quem chama decide se a falha muda a resposta.
+            logger.LogError(ex, "Falha no SMTP ({Host}:{Port}): e-mail '{Subject}' nao enviado.", options.Host, options.Port, subject);
+            throw;
+        }
+    }
+
+    private async Task SendCoreAsync(string to, string subject, string textBody, CancellationToken cancellationToken)
     {
         var message = new MimeMessage();
         message.From.Add(MailboxAddress.Parse(options.From));

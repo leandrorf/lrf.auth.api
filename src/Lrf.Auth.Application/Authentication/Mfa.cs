@@ -112,7 +112,7 @@ public sealed class VerifyMfaHandler(
             if (user.UseRecoveryCode(RecoveryCodes.Hash(code), now))
             {
                 methods = AuthMethods.PasswordAndRecoveryCode;
-                await email.SendAsync(
+                await email.TrySendAsync(
                     user.Email.Value,
                     "Codigo de recuperacao usado",
                     $"""
@@ -237,7 +237,7 @@ public sealed class MfaSettingsHandler(
         var codes = RecoveryCodes.Generate();
         user.EnableMfa(step, codes.Select(RecoveryCodes.Hash), now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await email.SendAsync(
+        await email.TrySendAsync(
             user.Email.Value,
             "Verificacao em duas etapas ligada",
             $"""
@@ -307,8 +307,8 @@ public sealed class MfaSettingsHandler(
         return Result.Success();
     }
 
-    private Task NotifyDisabledAsync(User user, string by, CancellationToken cancellationToken) =>
-        email.SendAsync(
+    private Task<bool> NotifyDisabledAsync(User user, string by, CancellationToken cancellationToken) =>
+        email.TrySendAsync(
             user.Email.Value,
             "Verificacao em duas etapas desligada",
             $"""
