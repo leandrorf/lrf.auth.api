@@ -169,6 +169,23 @@ public sealed partial class MfaFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WithTheEmailDown_EnablingShowsTheRecoveryCodes_AndARecoveryCodeStillSignsIn()
+    {
+        // Os avisos saem depois de a mudanca estar gravada: uma falha no SMTP nao pode esconder os codigos de
+        // recuperacao (o MFA ja ficou ligado) nem barrar o login com um codigo que ja foi gasto.
+        _emails.Fail = true;
+        var (_, _, codes) = await EnableMfaAsync();
+
+        var api = _factory.CreateClient();
+        var login = await api.PostAsJsonAsync("/account/login", new { email = OAuthBrowser.Email, password = OAuthBrowser.Password });
+        var mfaToken = (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("mfaToken").GetString();
+        var ok = await api.PostAsJsonAsync("/account/login/mfa", new { mfaToken, code = codes[0] });
+
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Contains(_emails.Sent, e => e.Subject == "Codigo de recuperacao usado");
+    }
+
+    [Fact]
     public async Task WrongCodes_LockTheAccount_AndThePasswordDoesNotResetTheCount()
     {
         await EnableMfaAsync();
@@ -255,7 +272,10 @@ public sealed partial class MfaFlowTests : IAsyncLifetime
         public Task SendAsync(string to, string subject, string textBody, CancellationToken cancellationToken)
         {
             Sent.Add((to, subject, textBody));
-            return Task.CompletedTask;
+            return Fail ? throw new IOException("SMTP fora do ar (teste)") : Task.CompletedTask;
         }
+
+        /// <summary>Simula o SMTP fora do ar: o envio fica registrado e falha.</summary>
+        public bool Fail { get; set; }
     }
 }

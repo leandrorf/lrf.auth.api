@@ -10,6 +10,28 @@ public interface IEmailSender
     Task SendAsync(string to, string subject, string textBody, CancellationToken cancellationToken);
 }
 
+public static class EmailSenderExtensions
+{
+    /// <summary>
+    /// Envia sem deixar uma falha no SMTP chegar a resposta: os avisos saem depois de a mudanca estar gravada, e o
+    /// pedido de link responde igual exista ou nao a conta (um erro so para quem tem cadastro revelaria a conta). O
+    /// adaptador registra a falha no log. Devolve se o e-mail saiu.
+    /// </summary>
+    public static async Task<bool> TrySendAsync(
+        this IEmailSender email, string to, string subject, string textBody, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await email.SendAsync(to, subject, textBody, cancellationToken);
+            return true;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+}
+
 /// <summary>
 /// Link de recuperacao de senha (IDP-14). O token e cifrado e leva o usuario, a validade e uma impressao do hash da
 /// senha atual: trocou a senha, todos os links ja enviados deixam de valer (uso unico).
@@ -52,7 +74,7 @@ public sealed class RequestPasswordResetHandler(
 
         var token = tokens.Issue(user, timeProvider.GetUtcNow() + LinkLifetime);
         var link = $"{command.ResetPageUrl}?token={Uri.EscapeDataString(token)}";
-        await email.SendAsync(
+        await email.TrySendAsync(
             user.Email.Value,
             "Redefinir sua senha",
             $"""

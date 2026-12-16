@@ -186,7 +186,7 @@ public sealed class PasskeySettingsHandler(
 
         await passkeys.AddAsync(passkey.Value, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await email.SendAsync(
+        await email.TrySendAsync(
             user.Email.Value,
             "Passkey cadastrada",
             $"""
@@ -212,7 +212,7 @@ public sealed class PasskeySettingsHandler(
         passkeys.Remove(passkey);
         user.RevokeSessions(timeProvider.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await email.SendAsync(
+        await email.TrySendAsync(
             user.Email.Value,
             "Passkey removida",
             $"""

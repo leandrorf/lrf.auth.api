@@ -210,7 +210,7 @@ Cada app é um cliente, gravado como aplicação do OpenIddict, que aplica o cad
 | `Passkeys__RpId` | não | Domínio das passkeys (RP ID). Vazio: o host do `Server__Issuer`. Trocar invalida as passkeys cadastradas. |
 | `Passkeys__Origins__0` | não | Origens aceitas nas cerimônias (ex.: `https://auth.exemplo.com`). Vazio: a origem do `Server__Issuer`. |
 | `Passkeys__RpName` | não (`lrf.auth`) | Nome mostrado pelo aparelho ao criar a passkey. |
-| `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. |
+| `Smtp__Host` | não | Servidor SMTP do e-mail de recuperação de senha. Vazio: o e-mail não sai e o provedor registra um aviso. Com o servidor fora do ar, a falha vai para o log (erro) e a resposta não muda: o pedido de link responde igual exista ou não a conta, e os avisos (MFA, passkey, código de recuperação) não desfazem o que já foi gravado. |
 | `Smtp__Port`, `Smtp__From`, `Smtp__User`, `Smtp__Password`, `Smtp__UseTls` | não | Porta (`25`), remetente, credenciais e STARTTLS (`false`). |
 | `Erasure__LogPath` | não | Arquivo, fora do banco, com uma linha por conta excluída (`<id> <data UTC>`), para reaplicar as exclusões depois de restaurar um backup. Vazio: nada é registrado. |
 | `Registration__AllowedEmails` | não | Cadastro só por convite: os e-mails que podem criar conta, separados por vírgula (ou `Registration__AllowedEmails__0`, `__1`…). Vazio: cadastro aberto. Um e-mail inválido na lista impede a subida. |
