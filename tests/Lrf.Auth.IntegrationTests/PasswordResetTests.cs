@@ -93,6 +93,20 @@ public sealed partial class PasswordResetTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ForgotPassword_AnswersTheSame_WhenTheEmailFails()
+    {
+        // Um 500 so para quem tem cadastro revelaria a conta; a falha fica no log do adaptador SMTP.
+        _emails.Fail = true;
+
+        var known = await ForgotAsync(OAuthBrowser.Email);
+        var unknown = await ForgotAsync("nobody@example.test");
+
+        Assert.Single(_emails.Sent);
+        Assert.Equal(HttpStatusCode.OK, known.StatusCode);
+        Assert.Equal(StripTokens(await unknown.Content.ReadAsStringAsync()), StripTokens(await known.Content.ReadAsStringAsync()));
+    }
+
+    [Fact]
     public async Task TheLink_ChangesThePassword()
     {
         var link = await RequestLinkAsync();
@@ -177,7 +191,10 @@ public sealed partial class PasswordResetTests : IAsyncLifetime
         public Task SendAsync(string to, string subject, string textBody, CancellationToken cancellationToken)
         {
             Sent.Add((to, subject, textBody));
-            return Task.CompletedTask;
+            return Fail ? throw new IOException("SMTP fora do ar (teste)") : Task.CompletedTask;
         }
+
+        /// <summary>Simula o SMTP fora do ar: o envio fica registrado e falha.</summary>
+        public bool Fail { get; set; }
     }
 }
