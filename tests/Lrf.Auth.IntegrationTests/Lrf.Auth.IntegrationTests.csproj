@@ -21,6 +21,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lrf.Auth.Api\Lrf.Auth.Api.csproj" />
     <ProjectReference Include="..\..\src\Lrf.Auth.Infrastructure\Lrf.Auth.Infrastructure.csproj" />
+    <!-- DT-4: os testes de arquitetura olham as quatro camadas. -->
+    <ProjectReference Include="..\..\src\Lrf.Auth.Application\Lrf.Auth.Application.csproj" />
+    <ProjectReference Include="..\..\src\Lrf.Auth.Domain\Lrf.Auth.Domain.csproj" />
   </ItemGroup>
 
 </Project>
