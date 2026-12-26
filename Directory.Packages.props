@@ -37,7 +37,7 @@
     <!-- E-mail (MIT), o mesmo do reporting do expense.tracking. -->
     <PackageVersion Include="MailKit" Version="5.1.1" />
     <!-- QR code da ativacao do segundo fator (MIT), MFA-3 do expense.tracking. -->
-    <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="QRCoder" Version="1.10.0" />
     <!-- Passkeys/WebAuthn (MIT), PKY do expense.tracking (ADR-0026). -->
     <PackageVersion Include="Fido2" Version="4.3.3" />
   </ItemGroup>
