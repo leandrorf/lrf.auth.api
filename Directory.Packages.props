@@ -28,8 +28,8 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.25.0" />
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.26.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
     <!-- So o PasswordHasher (PBKDF2), sem UserManager nem tabelas do Identity (ADR-0015, decisao 2). -->
     <!-- GHSA-47j5-f64q-w7xc (CVE-2026-136581): corrigido na 10.0.16 (os pacotes Microsoft 10.0.x sobem juntos). -->
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
